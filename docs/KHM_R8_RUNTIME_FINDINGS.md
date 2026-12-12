@@ -278,9 +278,9 @@ was inspected locally. It contains a Khmer voice directory
 - Supplied R8 archive metadata: field 3 = 8; voice ID field 9 =
   `km-kh-x-khm`; locale field 14 = `km-KH`.
 
-Both archives contain 18 corresponding voice files. Eight are byte-identical;
-ten differ, including the HMM `.voice`, G2P FST, compressed lexicon, rewrite
-FAR, tokenize/classify FAR, verbalize FAR, pipeline, and top-level metadata.
+Both archives contain 18 corresponding voice files. Ten are byte-identical;
+eight differ: the HMM `.voice`, G2P FST, compressed lexicon, rewrite FAR,
+tokenize/classify FAR, verbalize FAR, pipeline, and top-level metadata.
 Therefore the 3.11.12 bundled Khmer data is the same voice family but is not
 the user's KHM R8 package and must not be substituted for it.
 
