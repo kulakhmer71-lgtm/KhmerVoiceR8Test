@@ -141,3 +141,36 @@ GitHub Actions run `49026870014` for commit
 configuration, native ABI debug APK build, and artifact upload. This verifies
 the current project builds for its configured ABIs; it does not verify Khmer
 speech synthesis.
+
+
+## Compatibility decision: generic HTS engines are not a drop-in runtime (2026-12-13)
+
+A check of the public HTS Engine API documentation and source confirms that
+HTS Engine loads HTS voice files (commonly distributed as `.htsvoice`) and
+expects HTS model structures such as duration PDFs/trees, parameter-stream
+PDFs/trees, windows, and GV models. The KHM R8 archive inspected above instead
+contains a Phonetic Arts model whose `.voice` begins with
+`PHONETIC-ARTS3`, plus Phonetic Arts lexicon and a Google-specific pipeline.
+The formats and runtime contracts have not been shown to be compatible.
+
+Consequences:
+
+- Do not feed the KHM R8 `.voice` file to HTS Engine and claim support.
+- Do not rename the file or convert its extension; that does not convert its
+  binary model format.
+- HTS Engine may be useful only if a separately trained/exported HTS Khmer
+  voice is obtained. That would be a different voice/model, not the supplied
+  KHM R8 voice.
+- Keep the current native backend unavailable until a compatible decoder,
+  duration/acoustic inference, and vocoder are demonstrated against the
+  actual KHM R8 assets.
+
+The current public Google AI Edge TTS model catalogue also does not list Khmer
+among the supported locales for its published Kokoro, PocketTTS, and Phonon
+bundles. Those models are therefore not a verified substitute for the
+requested KHM R8 voice.
+
+This is a compatibility assessment, not a statement that no independent
+implementation is possible. It records that neither generic HTS Engine nor
+the currently documented Google AI Edge model bundles can presently be
+treated as a working KHM R8 decoder.
