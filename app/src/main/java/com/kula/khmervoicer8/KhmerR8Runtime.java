@@ -1,8 +1,6 @@
 package com.kula.khmervoicer8;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.IOException;
 import java.util.Locale;
 
 /**
@@ -43,12 +41,15 @@ final class KhmerR8Runtime {
         boolean modelPresent = modelProblem == null;
         loadNativeOnce();
         boolean backendReady = false;
+        String backendStatus = "Native backend has not confirmed readiness.";
         if (modelPresent && nativeLoaded) {
             try {
                 backendReady = nativeIsReady(voice.getAbsolutePath());
+                backendStatus = nativeBackendStatus();
             } catch (UnsatisfiedLinkError | RuntimeException error) {
                 nativeLoadError = "Native backend does not implement the Khmer R8 JNI contract: "
                         + error.getClass().getSimpleName();
+                backendStatus = nativeLoadError;
             }
         }
         boolean ready = modelPresent && nativeLoaded && backendReady;
@@ -59,8 +60,7 @@ final class KhmerR8Runtime {
             detail = "KHM R8 model found; native synthesis backend is not installed: "
                     + nativeLoadError;
         } else if (!backendReady) {
-            detail = "Native library loaded, but it has not confirmed the Khmer R8 model/backend contract: "
-                    + nativeLoadError;
+            detail = backendStatus;
         } else {
             detail = "Native backend reports ready. Real speech output still requires device testing.";
         }
@@ -82,7 +82,7 @@ final class KhmerR8Runtime {
         boolean hasPipeline = false;
         for (File file : files) {
             if (file.isFile() && file.length() > 0
-                    && file.getName().toLowerCase(Locale.ROOT).contains("pipeline")) {
+                    && file.getName().toLowerCase(Locale.ROOT).equals("pipeline")) {
                 hasPipeline = true;
                 break;
             }
@@ -124,8 +124,8 @@ final class KhmerR8Runtime {
         }
     }
 
-    // Required contract for a future, tested, ABI-compatible native backend.
     private static native boolean nativeIsReady(String voiceDirectory);
+    private static native String nativeBackendStatus();
     private static native byte[] nativeSynthesize(String text, String voiceDirectory);
     private static native void nativeStop();
 }
