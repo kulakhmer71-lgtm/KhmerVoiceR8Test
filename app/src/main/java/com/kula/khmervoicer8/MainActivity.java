@@ -1,11 +1,17 @@
 package com.kula.khmervoicer8;
 
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.Uri;
+import android.database.Cursor;
+import android.os.Environment;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -16,16 +22,28 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.util.zip.ZipInputStream;
-import java.util.zip.ZipEntry;
 
 public class MainActivity extends Activity {
     private static final String VOICE_URL = "https://redirector.gvt1.com/edgedl/android/tts/v15/km-kh-x-khm-r8.zvoice";
     private TextView status;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private DownloadManager downloadManager;
+    private long activeDownloadId = -1L;
+    private boolean receiverRegistered = false;
+
+    private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+            long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+            if (id != activeDownloadId) return;
+            finishVoiceDownload(id);
+        }
+    };
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        registerDownloadReceiver();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(24, 24, 24, 24);
@@ -37,15 +55,15 @@ public class MainActivity extends Activity {
         title.setTextSize(25);
         content.addView(title);
         TextView intro = new TextView(this);
-        intro.setText("អាចនាំចូលកញ្ចប់ Khmer R8 ពីឯកសារក្នុងទូរស័ព្ទ ដោយមិនចាំបាច់ភ្ជាប់ម៉ាស៊ីនមេ។");
+        intro.setText("អាចនាំចូលកញ្ចប់ Khmer R8 ពីឯកសារក្នុងទូរស័ព្ទ ឬទាញយកតាមប្រព័ន្ធ Android។");
         intro.setTextSize(17);
         content.addView(intro);
         Button connect = new Button(this);
-        connect.setText("១. សាកល្បងការតភ្ជាប់ម៉ាស៊ីនមេ");
+        connect.setText("១. សាកល្បងការតភ្ជាប់ម៉ាស៊ីនមេ Google");
         connect.setOnClickListener(v -> testConnection());
         content.addView(connect);
         Button download = new Button(this);
-        download.setText("២. ទាញយក Khmer R8 ពីម៉ាស៊ីនមេ");
+        download.setText("២. ទាញយក Khmer R8 តាម Android Download Manager");
         download.setOnClickListener(v -> downloadVoice());
         content.addView(download);
         Button choose = new Button(this);
@@ -57,12 +75,16 @@ public class MainActivity extends Activity {
             startActivityForResult(i, 41);
         });
         content.addView(choose);
+        Button voiceTest = new Button(this);
+        voiceTest.setText("៤. សាកល្បងសំឡេងខ្មែរ");
+        voiceTest.setOnClickListener(v -> testKhmerVoice());
+        content.addView(voiceTest);
         status = new TextView(this);
         status.setTextSize(16);
         status.setText("ស្ថានភាព៖ រង់ចាំការសាកល្បង");
         content.addView(status);
         TextView note = new TextView(this);
-        note.setText("\nចំណាំ៖ ការនាំចូលទិន្នន័យបាន មិនមានន័យថា TTS អាចសំយោគសំឡេងបានទេ។ Runtime សំយោគ Khmer R8 នៅមិនទាន់មាន។");
+        note.setText("\nចំណាំ៖ ប៊ូតុងសាកល្បងសំឡេងនឹងពិនិត្យថា Runtime អាចបង្កើតសំឡេងបានឬនៅ។ Runtime សំយោគ Khmer R8 មិនទាន់បានបញ្ចូលទេ ដូច្នេះមិនទាន់អាចចាក់សំឡេងពិតបានឡើយ។");
         note.setTextSize(14);
         content.addView(note);
         scroll.addView(content);
@@ -70,74 +92,111 @@ public class MainActivity extends Activity {
         setContentView(root);
     }
 
-    private void show(String s) { main.post(() -> status.setText("ស្ថានភាព៖ " + s)); }
-
-    private HttpURLConnection openConnection(String method) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(VOICE_URL).openConnection();
-        c.setRequestMethod(method);
-        c.setConnectTimeout(25000);
-        c.setReadTimeout(45000);
-        c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "KhmerVoiceR8/0.2 (Android)");
-        c.setRequestProperty("Accept", "*/*");
-        c.setRequestProperty("Accept-Encoding", "identity");
-        return c;
+    private void registerDownloadReceiver() {
+        if (receiverRegistered) return;
+        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(downloadReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(downloadReceiver, filter);
+        }
+        receiverRegistered = true;
     }
 
+    private void show(String s) { main.post(() -> status.setText("ស្ថានភាព៖ " + s)); }
+
     private void testConnection() {
-        show("កំពុងសាកល្បង GET Range ទៅម៉ាស៊ីនមេ...");
+        show("កំពុងសាកល្បងតំណ Google R8...");
         new Thread(() -> {
             HttpURLConnection c = null;
             try {
-                c = openConnection("GET");
+                c = (HttpURLConnection) new URL(VOICE_URL).openConnection();
+                c.setRequestMethod("GET");
+                c.setConnectTimeout(30000);
+                c.setReadTimeout(30000);
+                c.setInstanceFollowRedirects(true);
                 c.setRequestProperty("Range", "bytes=0-0");
+                c.setRequestProperty("User-Agent", "AndroidDownloadManager/KhmerVoiceR8");
+                c.setRequestProperty("Accept-Encoding", "identity");
                 int code = c.getResponseCode();
-                String type = c.getContentType();
-                String host = c.getURL().getHost();
-                show("HTTP " + code + " | Server: " + host + " | Type: " + type);
+                show("HTTP " + code + " | Server: " + c.getURL().getHost()
+                    + " | Type: " + c.getContentType());
             } catch (Exception e) {
-                show("ភ្ជាប់ម៉ាស៊ីនមេមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()
-                    + "។ អ្នកអាចប្រើប៊ូតុងទី៣ នាំចូល ZIP ពីទូរស័ព្ទបាន។");
+                show("តេស្តតំណបរាជ័យ៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()
+                    + "។ ការទាញយកពេញលេញប្រើ Android Download Manager ដាច់ដោយឡែក។");
             } finally { if (c != null) c.disconnect(); }
         }).start();
     }
 
     private void downloadVoice() {
-        show("កំពុងទាញយក Khmer R8...");
-        new Thread(() -> {
-            Exception last = null;
-            for (int attempt = 1; attempt <= 3; attempt++) {
-                HttpURLConnection c = null;
-                try {
-                    show("ការទាញយកលើកទី " + attempt + "/3...");
-                    c = openConnection("GET");
-                    int code = c.getResponseCode();
-                    if (code < 200 || code >= 300) throw new Exception("HTTP " + code + " from " + c.getURL().getHost());
-                    String type = c.getContentType();
-                    if (type != null && type.toLowerCase().contains("text/html"))
-                        throw new Exception("Server returned HTML instead of voice ZIP");
-                    File out = new File(getFilesDir(), "km-kh-x-khm-r8.zvoice");
-                    long total = 0;
-                    try (InputStream in = c.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
-                        byte[] buf = new byte[16384]; int n;
-                        while ((n = in.read(buf)) != -1) { fos.write(buf, 0, n); total += n; }
-                        fos.getFD().sync();
-                    }
-                    if (total < 1024) throw new Exception("Downloaded file is too small: " + total + " bytes");
-                    int files = VoicePackageInstaller.install(out, getFilesDir());
-                    show("ទាញយក និងនាំចូលបាន។ Files: " + files + " | " + total + " bytes។");
-                    return;
-                } catch (Exception e) {
-                    last = e;
-                    if (attempt < 3) {
-                        try { Thread.sleep(1200L * attempt); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
-                    }
-                } finally { if (c != null) c.disconnect(); }
+        try {
+            if (activeDownloadId != -1L) {
+                show("មានការទាញយកកំពុងដំណើរការ។ សូមរង់ចាំ...");
+                return;
             }
-            show("ទាញយកពីម៉ាស៊ីនមេមិនបាន បន្ទាប់ពីសាកល្បង ៣ ដង៖ "
-                + (last == null ? "Unknown error" : last.getClass().getSimpleName() + " - " + last.getMessage())
-                + "។ សូមប្រើប៊ូតុងទី៣ ដើម្បីនាំចូល khm.zip ដោយផ្ទាល់។");
-        }).start();
+            File folder = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (folder == null) throw new IllegalStateException("Android download storage unavailable");
+            File old = new File(folder, "km-kh-x-khm-r8.zvoice");
+            if (old.exists()) old.delete();
+            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(VOICE_URL));
+            request.setTitle("Khmer Voice R8");
+            request.setDescription("ទាញយកទិន្នន័យសំឡេងខ្មែរ Google R8");
+            request.setMimeType("application/zip");
+            request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI
+                | DownloadManager.Request.NETWORK_MOBILE);
+            request.setAllowedOverRoaming(false);
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS,
+                "km-kh-x-khm-r8.zvoice");
+            activeDownloadId = downloadManager.enqueue(request);
+            show("បានផ្ញើសំណើទៅ Android Download Manager។ អាចមើលវឌ្ឍនភាពក្នុង Notification។");
+        } catch (Exception e) {
+            activeDownloadId = -1L;
+            show("ចាប់ផ្ដើមទាញយកមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage());
+        }
+    }
+
+    private void finishVoiceDownload(long id) {
+        DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
+        try (Cursor cursor = downloadManager.query(query)) {
+            if (cursor == null || !cursor.moveToFirst()) throw new IllegalStateException("Download record not found");
+            int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+            int reasonCol = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
+            int localCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+            int statusValue = cursor.getInt(statusCol);
+            if (statusValue != DownloadManager.STATUS_SUCCESSFUL) {
+                int reason = cursor.getInt(reasonCol);
+                activeDownloadId = -1L;
+                show("Android Download Manager បរាជ័យ។ Error code: " + reason
+                    + "។ សូមសាកម្ដងទៀត ឬនាំចូល khm.zip ពីទូរស័ព្ទ។");
+                return;
+            }
+            String localUri = cursor.getString(localCol);
+            if (localUri == null) throw new IllegalStateException("Downloaded file URI missing");
+            File downloaded = new File(Uri.parse(localUri).getPath());
+            if (!downloaded.isFile() || downloaded.length() < 1024)
+                throw new IllegalStateException("Downloaded voice file missing or too small");
+            int files = VoicePackageInstaller.install(downloaded, getFilesDir());
+            long size = downloaded.length();
+            activeDownloadId = -1L;
+            show("ទាញយក និងនាំចូលបានជោគជ័យ។ Files: " + files + " | " + size + " bytes។");
+        } catch (Exception e) {
+            activeDownloadId = -1L;
+            show("ទាញយកបាន ប៉ុន្តែនាំចូលមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage());
+        }
+    }
+
+    private void testKhmerVoice() {
+        File voice = new File(getFilesDir(), "voice");
+        if (!new File(voice, "km-kh-x-khm_8/voice_metadata").isFile()) {
+            show("មិនទាន់មានទិន្នន័យ Khmer R8 ទេ។ សូមនាំចូល ឬទាញយក voice package ជាមុន។");
+            return;
+        }
+        if (!KhmerR8Runtime.isAvailable(getFilesDir())) {
+            show("រកឃើញទិន្នន័យ Khmer R8 ប៉ុន្តែ Runtime សំយោគសំឡេងមិនទាន់មាន។ មិនអាចចាក់សំឡេងពិតបាននៅឡើយ។");
+            return;
+        }
+        show("Runtime រកឃើញ។ ការធ្វើតេស្តសំយោគពេញលេញត្រូវការភ្ជាប់ទៅមុខងារ TTS service។");
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -167,5 +226,13 @@ public class MainActivity extends Activity {
             show("នាំចូលមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()
                 + "។ ត្រូវជ្រើស ZIP ដែលមាន km-kh-x-khm_8/voice_metadata។");
         } finally { if (temp.exists()) temp.delete(); }
+    }
+
+    @Override protected void onDestroy() {
+        if (receiverRegistered) {
+            try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}
+            receiverRegistered = false;
+        }
+        super.onDestroy();
     }
 }
