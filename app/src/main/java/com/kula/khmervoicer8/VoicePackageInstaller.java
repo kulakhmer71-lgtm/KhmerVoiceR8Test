@@ -95,11 +95,84 @@ final class VoicePackageInstaller {
         }
     }
 
+    /**
+     * Verifies the binary protobuf voice_metadata identity, not just its filename.
+     * Top-level fields used here: revision (field 3), voice id (field 9),
+     * and locale (field 14). This rejects older KHM revision 5 packages.
+     */
+    static boolean isKhmR8Metadata(File metadata) {
+        if (metadata == null || !metadata.isFile() || metadata.length() <= 0
+                || metadata.length() > 65536) return false;
+        try {
+            byte[] data = new byte[(int) metadata.length()];
+            try (FileInputStream input = new FileInputStream(metadata)) {
+                int offset = 0;
+                while (offset < data.length) {
+                    int count = input.read(data, offset, data.length - offset);
+                    if (count < 0) return false;
+                    offset += count;
+                }
+            }
+            int[] cursor = {0};
+            boolean revision8 = false;
+            boolean voiceId = false;
+            boolean locale = false;
+            while (cursor[0] < data.length) {
+                long tag = readVarint(data, cursor);
+                int field = (int) (tag >>> 3);
+                int wire = (int) (tag & 7);
+                if (field == 0) return false;
+                if (wire == 0) {
+                    long value = readVarint(data, cursor);
+                    if (field == 3) revision8 = value == 8;
+                } else if (wire == 1) {
+                    cursor[0] = checkedAdvance(cursor[0], 8, data.length);
+                } else if (wire == 2) {
+                    long length = readVarint(data, cursor);
+                    if (length < 0 || length > data.length - cursor[0]) return false;
+                    int size = (int) length;
+                    String value = new String(data, cursor[0], size,
+                            java.nio.charset.StandardCharsets.UTF_8);
+                    if (field == 9) voiceId = "km-kh-x-khm".equals(value);
+                    if (field == 14) locale = "km-KH".equals(value);
+                    cursor[0] += size;
+                } else if (wire == 5) {
+                    cursor[0] = checkedAdvance(cursor[0], 4, data.length);
+                } else {
+                    return false;
+                }
+            }
+            return revision8 && voiceId && locale;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static long readVarint(byte[] data, int[] cursor) {
+        long value = 0;
+        int shift = 0;
+        while (cursor[0] < data.length && shift < 64) {
+            int next = data[cursor[0]++] & 0xff;
+            value |= (long) (next & 0x7f) << shift;
+            if ((next & 0x80) == 0) return value;
+            shift += 7;
+        }
+        throw new IllegalArgumentException("Malformed protobuf varint");
+    }
+
+    private static int checkedAdvance(int offset, int count, int limit) {
+        if (offset < 0 || count < 0 || offset > limit - count) {
+            throw new IllegalArgumentException("Malformed protobuf field length");
+        }
+        return offset + count;
+    }
+
     private static void validateModel(File voice) throws Exception {
         File metadata = new File(voice, "voice_metadata");
         File hmm = new File(voice, "hmm");
-        if (!metadata.isFile() || metadata.length() == 0) {
-            throw new IllegalArgumentException("KHM R8 voice_metadata missing");
+        if (!isKhmR8Metadata(metadata)) {
+            throw new IllegalArgumentException(
+                    "Wrong voice package: expected km-kh-x-khm revision 8 (km-KH)");
         }
         if (!hmm.isDirectory()) throw new IllegalArgumentException("KHM R8 HMM folder missing");
 
