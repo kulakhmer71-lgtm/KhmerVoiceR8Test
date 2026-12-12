@@ -306,3 +306,57 @@ parses the top-level protobuf wire fields and requires all three exact values:
 revision field 3 = 8, voice ID field 9 = `km-kh-x-khm`, and locale field 14 =
 `km-KH`. The runtime's model inspection uses the same validator. A revision 5
 package is rejected before activation or synthesis readiness checks.
+
+
+## Java controller lifecycle recovered from DEX (2026-12-13)
+
+A manual DEX class-data and Dalvik instruction inspection recovered the
+non-native control flow in `com.google.speech.tts.engine.AbstractTtsController`.
+This is more specific than the earlier string-only observation:
+
+1. `init(InputStream, String)` first calls `loadJni()`. If loading fails,
+   it logs `Failed to load JNI` and returns failure.
+2. It then calls `jniConstruct()` to create a native controller handle.
+3. The pipeline definition is read from the supplied `InputStream` as UTF-8
+   text by `readFileToString`.
+4. The resulting pipeline text and the second initialization string are passed
+   to `jniInit(handle, pipelineText, initString)`. A false result is logged
+   as `Failed to load pipeline definitions!`.
+5. `initBufferedSession(requestObject, responseObject)` serializes both
+   Java message objects to byte arrays, then calls
+   `jniSyncSetupBuffered(handle, requestBytes, responseBytes)`. The returned
+   native long is wrapped in a buffered-session object. A zero/invalid session
+   is logged as `Failed to init buffered synthesis!`.
+6. `readBuffered(session)` passes the controller handle and session handle
+   to `jniSyncReadBuffered(handle, sessionHandle)`. The returned byte array
+   is parsed into a Java response message. A parse failure is logged as
+   `Bad protocol buffer from TTS engine`.
+7. `finalizeBufferedSession(session)` calls
+   `jniSyncFinalizeBuffered(sessionHandle)`; controller deletion separately
+   calls `jniDelete(handle)`.
+
+The DEX method descriptors show that the buffered setup accepts two
+obfuscated Java message types (`Laoc;` and `Lalf;` in this APK build), while
+the read path parses bytes into another message type (`Lalu;`). These are
+obfuscation-era class descriptors, not verified semantic protobuf names.
+The native library contains descriptors for
+`.speech.SynthesisEngineSpecificRequest`,
+`.speech.SynthesisEngineSpecificResponse`,
+`.speech.patts.PattsRequest`, and
+`.speech.patts.PattsResponse`, but the exact mapping from the Java
+obfuscated classes to these message types and their serialized field numbers
+has not yet been proven.
+
+### What this establishes, and what it does not
+
+- The controller lifecycle and byte-array boundaries are now recovered from
+  Java bytecode rather than inferred only from strings.
+- The pipeline text is an explicit initialization input; it is not simply
+  discovered by the native library from the model directory.
+- Buffered synthesis uses two serialized setup messages and a separately
+  returned serialized response.
+- This does **not** yet provide the full protobuf field schema, prove that a
+  clean-room implementation can interoperate with Google's native runtime,
+  or provide the Phonetic Arts HMM decoder and Vocaine vocoder.
+- Do not fabricate request buffers or change native readiness based on this
+  partial protocol recovery.
