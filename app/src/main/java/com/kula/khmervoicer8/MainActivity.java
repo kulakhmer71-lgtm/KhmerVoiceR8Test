@@ -11,7 +11,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import java.io.InputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -34,23 +33,23 @@ public class MainActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(this);
-        title.setText("សាកល្បង Khmer Voice R8");
+        title.setText("Khmer Voice R8");
         title.setTextSize(25);
         content.addView(title);
         TextView intro = new TextView(this);
-        intro.setText("កម្មវិធីសាកល្បងទាញយក និងពិនិត្យកញ្ចប់សំឡេង Khmer R8 ប៉ុណ្ណោះ។");
+        intro.setText("អាចនាំចូលកញ្ចប់ Khmer R8 ពីឯកសារក្នុងទូរស័ព្ទ ដោយមិនចាំបាច់ភ្ជាប់ម៉ាស៊ីនមេ។");
         intro.setTextSize(17);
         content.addView(intro);
         Button connect = new Button(this);
-        connect.setText("១. សាកល្បងការតភ្ជាប់");
+        connect.setText("១. សាកល្បងការតភ្ជាប់ម៉ាស៊ីនមេ");
         connect.setOnClickListener(v -> testConnection());
         content.addView(connect);
         Button download = new Button(this);
-        download.setText("២. ទាញយក Khmer R8");
+        download.setText("២. ទាញយក Khmer R8 ពីម៉ាស៊ីនមេ");
         download.setOnClickListener(v -> downloadVoice());
         content.addView(download);
         Button choose = new Button(this);
-        choose.setText("៣. ជ្រើស ZIP / ZVOICE ដើម្បីពិនិត្យ");
+        choose.setText("៣. ជ្រើសរើស ZIP / ZVOICE ដើម្បីនាំចូល");
         choose.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -63,7 +62,7 @@ public class MainActivity extends Activity {
         status.setText("ស្ថានភាព៖ រង់ចាំការសាកល្បង");
         content.addView(status);
         TextView note = new TextView(this);
-        note.setText("\nចំណាំ៖ កម្មវិធីនេះមិនមែនជា TTS engine ទេ ហើយមិនអាចអានអត្ថបទជាសំឡេងបាននៅឡើយ។");
+        note.setText("\nចំណាំ៖ ការនាំចូលទិន្នន័យបាន មិនមានន័យថា TTS អាចសំយោគសំឡេងបានទេ។ Runtime សំយោគ Khmer R8 នៅមិនទាន់មាន។");
         note.setTextSize(14);
         content.addView(note);
         scroll.addView(content);
@@ -73,45 +72,71 @@ public class MainActivity extends Activity {
 
     private void show(String s) { main.post(() -> status.setText("ស្ថានភាព៖ " + s)); }
 
+    private HttpURLConnection openConnection(String method) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(VOICE_URL).openConnection();
+        c.setRequestMethod(method);
+        c.setConnectTimeout(25000);
+        c.setReadTimeout(45000);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", "KhmerVoiceR8/0.2 (Android)");
+        c.setRequestProperty("Accept", "*/*");
+        c.setRequestProperty("Accept-Encoding", "identity");
+        return c;
+    }
+
     private void testConnection() {
-        show("កំពុងពិនិត្យការតភ្ជាប់...");
+        show("កំពុងសាកល្បង GET Range ទៅម៉ាស៊ីនមេ...");
         new Thread(() -> {
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(VOICE_URL).openConnection();
-                c.setRequestMethod("HEAD");
-                c.setConnectTimeout(15000);
-                c.setReadTimeout(15000);
-                c.setInstanceFollowRedirects(true);
+                c = openConnection("GET");
+                c.setRequestProperty("Range", "bytes=0-0");
                 int code = c.getResponseCode();
                 String type = c.getContentType();
-                show("HTTP " + code + " | Content-Type: " + type + " | URL: " + c.getURL());
-            } catch (Exception e) { show("ការតភ្ជាប់បរាជ័យ៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()); }
-            finally { if (c != null) c.disconnect(); }
+                String host = c.getURL().getHost();
+                show("HTTP " + code + " | Server: " + host + " | Type: " + type);
+            } catch (Exception e) {
+                show("ភ្ជាប់ម៉ាស៊ីនមេមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()
+                    + "។ អ្នកអាចប្រើប៊ូតុងទី៣ នាំចូល ZIP ពីទូរស័ព្ទបាន។");
+            } finally { if (c != null) c.disconnect(); }
         }).start();
     }
 
     private void downloadVoice() {
         show("កំពុងទាញយក Khmer R8...");
         new Thread(() -> {
-            HttpURLConnection c = null;
-            try {
-                c = (HttpURLConnection) new URL(VOICE_URL).openConnection();
-                c.setConnectTimeout(20000);
-                c.setReadTimeout(30000);
-                c.setInstanceFollowRedirects(true);
-                int code = c.getResponseCode();
-                if (code < 200 || code >= 300) throw new Exception("HTTP " + code);
-                File out = new File(getFilesDir(), "km-kh-x-khm-r8.zvoice");
-                try (InputStream in = c.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
-                    byte[] buf = new byte[8192]; int n; long total = 0;
-                    while ((n = in.read(buf)) != -1) { fos.write(buf, 0, n); total += n; }
-                    fos.flush();
-                }
-                int files = VoicePackageInstaller.install(out, getFilesDir());
-                show("ទាញយក និងដំឡើងទិន្នន័យ Khmer R8 បាន។ Files: " + files + " | ទំហំ " + out.length() + " bytes។");
-            } catch (Exception e) { show("ទាញយក/ដំឡើងមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()); }
-            finally { if (c != null) c.disconnect(); }
+            Exception last = null;
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                HttpURLConnection c = null;
+                try {
+                    show("ការទាញយកលើកទី " + attempt + "/3...");
+                    c = openConnection("GET");
+                    int code = c.getResponseCode();
+                    if (code < 200 || code >= 300) throw new Exception("HTTP " + code + " from " + c.getURL().getHost());
+                    String type = c.getContentType();
+                    if (type != null && type.toLowerCase().contains("text/html"))
+                        throw new Exception("Server returned HTML instead of voice ZIP");
+                    File out = new File(getFilesDir(), "km-kh-x-khm-r8.zvoice");
+                    long total = 0;
+                    try (InputStream in = c.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+                        byte[] buf = new byte[16384]; int n;
+                        while ((n = in.read(buf)) != -1) { fos.write(buf, 0, n); total += n; }
+                        fos.getFD().sync();
+                    }
+                    if (total < 1024) throw new Exception("Downloaded file is too small: " + total + " bytes");
+                    int files = VoicePackageInstaller.install(out, getFilesDir());
+                    show("ទាញយក និងនាំចូលបាន។ Files: " + files + " | " + total + " bytes។");
+                    return;
+                } catch (Exception e) {
+                    last = e;
+                    if (attempt < 3) {
+                        try { Thread.sleep(1200L * attempt); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
+                    }
+                } finally { if (c != null) c.disconnect(); }
+            }
+            show("ទាញយកពីម៉ាស៊ីនមេមិនបាន បន្ទាប់ពីសាកល្បង ៣ ដង៖ "
+                + (last == null ? "Unknown error" : last.getClass().getSimpleName() + " - " + last.getMessage())
+                + "។ សូមប្រើប៊ូតុងទី៣ ដើម្បីនាំចូល khm.zip ដោយផ្ទាល់។");
         }).start();
     }
 
@@ -119,24 +144,28 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == 41 && resultCode == RESULT_OK && data != null) {
             Uri uri = data.getData();
-            show("កំពុងពិនិត្យឯកសារ...");
-            new Thread(() -> inspectZip(uri)).start();
+            show("កំពុងនាំចូលកញ្ចប់សំឡេង...");
+            new Thread(() -> importSelectedVoice(uri)).start();
         }
     }
 
-    private void inspectZip(Uri uri) {
-        boolean marker = false; int entries = 0;
-        try (InputStream raw = getContentResolver().openInputStream(uri);
-             ZipInputStream zin = new ZipInputStream(raw)) {
-            ZipEntry e;
-            while ((e = zin.getNextEntry()) != null) {
-                entries++;
-                String name = e.getName().replace('\\', '/');
-                if (name.endsWith("km-kh-x-khm_8/voice_metadata") || name.equals("km-kh-x-khm_8/voice_metadata")) marker = true;
-                zin.closeEntry();
+    private void importSelectedVoice(Uri uri) {
+        File temp = new File(getCacheDir(), "selected-khmer-voice.zip");
+        try {
+            long bytes = 0;
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 FileOutputStream out = new FileOutputStream(temp)) {
+                if (in == null) throw new IllegalStateException("Cannot open selected file");
+                byte[] buffer = new byte[16384]; int n;
+                while ((n = in.read(buffer)) != -1) { out.write(buffer, 0, n); bytes += n; }
+                out.getFD().sync();
             }
-            final boolean found = marker; final int count = entries;
-            show(found ? "រកឃើញ voice_metadata សម្រាប់ Khmer R8។ Entries: " + count : "មិនឃើញ marker voice_metadata។ Entries: " + count + "។ សូមពិនិត្យ ZIP។");
-        } catch (Exception e) { show("ពិនិត្យឯកសារមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()); }
+            if (bytes < 1024) throw new IllegalArgumentException("Selected file is empty or too small");
+            int files = VoicePackageInstaller.install(temp, getFilesDir());
+            show("នាំចូល Khmer R8 បានជោគជ័យ។ Files: " + files + " | " + bytes + " bytes។");
+        } catch (Exception e) {
+            show("នាំចូលមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()
+                + "។ ត្រូវជ្រើស ZIP ដែលមាន km-kh-x-khm_8/voice_metadata។");
+        } finally { if (temp.exists()) temp.delete(); }
     }
 }
