@@ -1,0 +1,108 @@
+# KHM R8 and Google TTS 6.5 runtime findings
+
+This document records inspection results from the user-provided Google TTS 6.5 APK
+and the KHM R8 voice archive. It describes observed interfaces and file formats;
+it does not reproduce Google implementation code.
+
+## Google TTS 6.5 APK
+
+- Inspected APK size: 21,524,341 bytes.
+- SHA-256: `1b72ed64e55d8c0d9ecd68d2c3057fa9c89addc89e40971ed8d9995846a623ed`.
+- Native library present: `lib/armeabi-v7a/libtts_android.so` and
+  `lib/armeabi-v7a/libtts_android_neon.so`.
+- No ARM64 native library was found in this APK.
+- The APK's bundled voices are English LSTM voices; the Khmer KHM R8 model is
+  a separate downloadable voice package.
+
+### JNI boundary observed
+
+The native library exports methods for
+`com.google.speech.tts.engine.AbstractTtsController`:
+
+- `jniConstruct`
+- `jniInit`
+- `jniDelete`
+- `jniSyncSetupBuffered`
+- `jniSyncReadBuffered`
+- `jniSyncFinalizeBuffered`
+
+The Java controller interface inspected in the APK uses a native handle,
+passes pipeline text during initialization, and exposes buffered synthesis
+request/response operations. The exact protobuf request and response schema
+still needs to be identified before a compatible independent controller can
+be implemented.
+
+### Native runtime capabilities observed
+
+Strings and exported symbols in `libtts_android.so` show that it contains
+Google speech TTS pipeline infrastructure, including:
+
+- synchronous and local pipeline runners;
+- PATTS2 utterance conversion and event handling;
+- `Patts1HybridSynthesizerStream`;
+- `HmmVoiceResource` and the HMM synthesis path;
+- HMM PDF pools and parameter-to-speech conversion;
+- Vocaine vocoder prerequisite and DSP components.
+
+This is strong evidence that the 6.5 native runtime contains the HMM synthesis
+components expected by the KHM R8 pipeline. It is not evidence that the binary
+may be redistributed or embedded in this project.
+
+## KHM R8 package findings
+
+The inspected archive contains 20 entries and approximately 6.83 MB of
+uncompressed data. The voice is identified as:
+
+- Voice ID: `km-kh-x-khm`
+- Locale: `km-KH`
+- Speaker: `khm`
+- Voice family: legacy HMM
+- Output sample rate: 22,050 Hz
+
+Important resources:
+
+| Resource | Observed purpose / format |
+| --- | --- |
+| `pipeline` | Text pipeline definition and resource graph |
+| `greco_hmm_voice_...voice` | Phonetic Arts HMM voice model; starts with `PHONETIC-ARTS3` |
+| `g2p_...fst` | OpenFst compact low-order FST |
+| `rewrite_android.far` | OpenFst FAR archive |
+| `tokenize_and_classify_android.far` | OpenFst FAR archive |
+| `verbalize_android.far` | OpenFst FAR archive |
+| `compressed_lexicon_km_kh.blex` | Phonetic Arts compressed lexicon, Format 05 |
+| `phonology.pb` | Khmer phonology data |
+| `phoneme_hmm.params` | HMM linguistic feature definitions |
+| `engine_hmm_22050_vocaine-embedded_mcep.cfg` | Embedded HMM / Vocaine synthesis settings |
+
+The pipeline explicitly references streams and resources such as
+`WordUnigramSegmenterStream`, `RewriteStream`,
+`TokenizeAndClassifyGrmStream`, `VerbalizeGrmStream`,
+`BasicPronounceStream`, `AddSpecificationStream`,
+`Patts1HybridSynthesizerStream`, and `HmmVoiceResource`.
+
+## Engineering implications
+
+1. The KHM R8 archive is a complete collection of voice and linguistic assets,
+   not a standalone executable synthesizer.
+2. The OpenFst files cover only some linguistic resources. They do not decode
+   the Phonetic Arts HMM voice file or implement the Vocaine vocoder.
+3. A compatible runtime must implement the pipeline components, model loading,
+   HMM inference, duration/acoustic parameter generation, vocoding, and PCM
+   output at the configured sample rate.
+4. The current C++ JNI library in this repository is an independent diagnostic
+   foundation. It validates expected resources and deliberately reports the
+   engine unavailable until a real decoder exists.
+5. Do not copy or package Google's proprietary native library or Java code in
+   this project unless the project obtains the necessary redistribution rights.
+   A clean-room implementation or a separately licensed runtime is required.
+
+## Next technical milestones
+
+- Identify the exact buffered JNI request/response protobuf schema and
+  controller lifecycle from the supplied APK.
+- Determine whether a separately licensed or open implementation can read
+  the Phonetic Arts HMM voice and Vocaine parameter format.
+- If no compatible runtime is available, scope a clean-room decoder as a
+  separate project with test vectors before connecting it to Android TTS.
+- Add real PCM synthesis tests; only then change the engine readiness result
+  from unavailable to available.
