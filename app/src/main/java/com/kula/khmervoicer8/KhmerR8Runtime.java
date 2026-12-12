@@ -74,7 +74,9 @@ final class KhmerR8Runtime {
     private static String validateModel(File voice) {
         if (!voice.isDirectory()) return "voice directory missing";
         File metadata = new File(voice, "voice_metadata");
-        if (!metadata.isFile() || metadata.length() == 0) return "voice_metadata missing or empty";
+        if (!VoicePackageInstaller.isKhmR8Metadata(metadata)) {
+            return "voice_metadata is not km-kh-x-khm revision 8 (km-KH)";
+        }
         File hmm = new File(voice, "hmm");
         if (!hmm.isDirectory()) return "hmm model directory missing";
         File[] files = hmm.listFiles();
