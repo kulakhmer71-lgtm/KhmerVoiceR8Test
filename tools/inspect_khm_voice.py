@@ -14,7 +14,7 @@ import zipfile
 from pathlib import PurePosixPath
 
 VOICE_SUFFIX = ".voice"
-PRINTABLE = re.compile(rb"[\\x20-\\x7e]{5,}")
+PRINTABLE = re.compile(rb"[\x20-\x7e]{5,}")
 HEADER_END = b"</DSP>"
 
 
@@ -31,7 +31,7 @@ def inspect(data: bytes) -> dict:
                 "SAMPLE-RATE", "FRAME-PERIOD", "FREQ-WARPING",
                 "MGC-GAMMA-STAGE"):
         match = re.search(
-            rf"<{re.escape(tag)}>\\s*(.*?)\\s*</{re.escape(tag)}>",
+            rf"<{re.escape(tag)}>\s*(.*?)\s*</{re.escape(tag)}>",
             header, re.DOTALL)
         if match:
             fields[tag.lower().replace("-", "_")] = match.group(1).strip()
