@@ -2,8 +2,13 @@
 
 #include <array>
 #include <fstream>
+#include <memory>
+#include <sstream>
 #include <string>
 #include <sys/stat.h>
+
+#include "openfst/extensions/far/far.h"
+#include "openfst/lib/fst.h"
 
 namespace {
 
@@ -41,6 +46,43 @@ std::string ToUtf8(JNIEnv* env, jstring value) {
     return result;
 }
 
+bool InspectFarArchive(const std::string& path, std::string* summary) {
+    std::unique_ptr<fst::FarReader<fst::StdArc>> reader(
+            fst::FarReader<fst::StdArc>::Open(path));
+    if (!reader) {
+        *summary = "OpenFst FAR reader rejected " + path;
+        return false;
+    }
+
+    size_t entries = 0;
+    std::ostringstream types;
+    while (!reader->Done()) {
+        const fst::Fst<fst::StdArc>* embedded = reader->GetFst();
+        if (embedded == nullptr) {
+            *summary = "FAR entry has no readable standard-arc FST: " + path;
+            return false;
+        }
+        if (entries < 8) {
+            if (entries != 0) types << ", ";
+            types << reader->GetKey() << "=" << embedded->Type();
+        }
+        ++entries;
+        if (entries > 100000) {
+            *summary = "FAR entry limit exceeded: " + path;
+            return false;
+        }
+        reader->Next();
+    }
+    if (reader->Error() || entries == 0) {
+        *summary = "FAR archive is empty or reported a read error: " + path;
+        return false;
+    }
+    std::ostringstream output;
+    output << path << ": " << entries << " FST entries; first types: " << types.str();
+    *summary = output.str();
+    return true;
+}
+
 bool ValidateR8Assets(const std::string& root) {
     if (root.empty()) {
         g_backend_status = "KHM R8 asset check failed: voice directory is empty.";
@@ -74,9 +116,9 @@ bool ValidateR8Assets(const std::string& root) {
     }
 
     std::string problem;
-    const std::string far_magic("\x5c\xf3\xb2\x7e", 4);
+    const std::string far_magic("\\x5c\\xf3\\xb2\\x7e", 4);
     if (!StartsWith(required[9], "PHONETIC-ARTS3", &problem)
-            || !StartsWith(required[10], std::string("\xd6\xfd\xb2\x7e", 4), &problem)
+            || !StartsWith(required[10], std::string("\\xd6\\xfd\\xb2\\x7e", 4), &problem)
             || !StartsWith(required[12], far_magic, &problem)
             || !StartsWith(required[13], far_magic, &problem)
             || !StartsWith(required[14], far_magic, &problem)) {
@@ -84,10 +126,27 @@ bool ValidateR8Assets(const std::string& root) {
         return false;
     }
 
-    g_backend_status =
-            "All required KHM R8 package files and known binary signatures verified. "
-            "The Phonetic Arts HMM decoder, linguistic pipeline runtime, "
-            "and Vocaine vocoder are not integrated; synthesis is unavailable.";
+    std::ostringstream report;
+    report << "KHM R8 package signatures valid. ";
+    const std::array<size_t, 3> far_indices = {{12, 13, 14}};
+    bool far_ok = true;
+    for (size_t index : far_indices) {
+        std::string detail;
+        const bool current_ok = InspectFarArchive(required[index], &detail);
+        if (!far_ok) report << " | ";
+        report << detail;
+        far_ok = far_ok && current_ok;
+    }
+    if (!far_ok) {
+        g_backend_status = report.str() + ". OpenFst FAR inspection failed.";
+        return false;
+    }
+
+    g_backend_status = report.str()
+            + ". OpenFst successfully enumerated the FAR archives. "
+              "The custom KHM compact G2P FST, BLEX lexicon, Phonetic Arts HMM "
+              "decoder, linguistic pipeline runtime, and Vocaine vocoder are "
+              "not yet integrated; synthesis remains unavailable.";
     return true;
 }
 
@@ -97,7 +156,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_kula_khmervoicer8_KhmerR8Runtime_nativeIsReady(
         JNIEnv* env, jclass /* clazz */, jstring voice_directory) {
     ValidateR8Assets(ToUtf8(env, voice_directory));
-    // Asset validation is not synthesis. Keep the engine unavailable until
+    // FAR inspection is not synthesis. Keep the engine unavailable until
     // real HMM inference and waveform generation are implemented and tested.
     return JNI_FALSE;
 }
