@@ -7,8 +7,8 @@
 #include <string>
 #include <sys/stat.h>
 
-#include "extensions/far/far.h"
-#include "lib/fst.h"
+#include <fst/extensions/far/far.h>
+#include <fst/fst.h>
 
 namespace {
 
@@ -57,14 +57,14 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
     size_t entries = 0;
     std::ostringstream types;
     while (!reader->Done()) {
-        const fst::Fst<fst::StdArc>* embedded = reader->GetFst();
-        if (embedded == nullptr) {
+        const fst::Fst<fst::StdArc>& embedded = reader->GetFst();
+        if (reader->Error()) {
             *summary = "FAR entry has no readable standard-arc FST: " + path;
             return false;
         }
         if (entries < 8) {
             if (entries != 0) types << ", ";
-            types << reader->GetKey() << "=" << embedded->Type();
+            types << reader->GetKey() << "=" << embedded.Type();
         }
         ++entries;
         if (entries > 100000) {
