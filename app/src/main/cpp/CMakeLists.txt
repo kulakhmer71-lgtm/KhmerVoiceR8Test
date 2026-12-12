@@ -22,7 +22,9 @@ add_library(khmer_tts_runtime SHARED
 )
 
 # OpenFst's public headers live under src/include in its source tree.
-target_include_directories(khmer_tts_runtime PRIVATE
+# Treat third-party OpenFst headers as system headers so their own unused-parameter
+# warnings do not become project errors under -Werror.
+target_include_directories(khmer_tts_runtime SYSTEM PRIVATE
     "${openfst_SOURCE_DIR}/src/include"
 )
 
