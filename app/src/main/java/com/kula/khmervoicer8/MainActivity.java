@@ -14,6 +14,7 @@ import android.database.Cursor;
 import android.os.Environment;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -26,6 +27,8 @@ import java.net.URL;
 public class MainActivity extends Activity {
     private static final String VOICE_URL = "https://dl.google.com/edgedl/android/tts/v15/km-kh-x-khm-r8.zvoice";
     private TextView status;
+    private EditText googleText;
+    private GoogleTtsBridge googleTtsBridge;
     private final Handler main = new Handler(Looper.getMainLooper());
     private DownloadManager downloadManager;
     private long activeDownloadId = -1L;
@@ -83,6 +86,21 @@ public class MainActivity extends Activity {
         status.setTextSize(16);
         status.setText("ស្ថានភាព៖ រង់ចាំការសាកល្បង");
         content.addView(status);
+
+        googleTtsBridge = new GoogleTtsBridge(this);
+        TextView googleTitle = new TextView(this);
+        googleTitle.setText("\nសាកល្បង Google Khmer Offline");
+        googleTitle.setTextSize(19);
+        content.addView(googleTitle);
+        googleText = new EditText(this);
+        googleText.setText("សួស្តី ខ្ញុំស្រឡាញ់ភាសាខ្មែរ។");
+        googleText.setHint("បញ្ចូលអត្ថបទខ្មែរដែលចង់ឱ្យអាន");
+        content.addView(googleText);
+        Button googleTest = new Button(this);
+        googleTest.setText("៥. សាកល្បងអានដោយ Google TTS ក្នុងទូរស័ព្ទ");
+        googleTest.setOnClickListener(v -> googleTtsBridge.speakKhmer(
+                googleText.getText().toString(), this::show));
+        content.addView(googleTest);
         TextView note = new TextView(this);
         note.setText("\nចំណាំ៖ ប៊ូតុងសាកល្បងសំឡេងនឹងពិនិត្យថា Runtime អាចបង្កើតសំឡេងបានឬនៅ។ Runtime សំយោគ Khmer R8 មិនទាន់បានបញ្ចូលទេ ដូច្នេះមិនទាន់អាចចាក់សំឡេងពិតបានឡើយ។");
         note.setTextSize(14);
@@ -233,6 +251,7 @@ public class MainActivity extends Activity {
             try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}
             receiverRegistered = false;
         }
+        if (googleTtsBridge != null) googleTtsBridge.shutdown();
         super.onDestroy();
     }
 }
