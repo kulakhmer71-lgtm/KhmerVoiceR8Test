@@ -42,15 +42,27 @@ final class KhmerR8Runtime {
         String modelProblem = validateModel(voice);
         boolean modelPresent = modelProblem == null;
         loadNativeOnce();
-        boolean ready = modelPresent && nativeLoaded;
+        boolean backendReady = false;
+        if (modelPresent && nativeLoaded) {
+            try {
+                backendReady = nativeIsReady(voice.getAbsolutePath());
+            } catch (UnsatisfiedLinkError | RuntimeException error) {
+                nativeLoadError = "Native backend does not implement the Khmer R8 JNI contract: "
+                        + error.getClass().getSimpleName();
+            }
+        }
+        boolean ready = modelPresent && nativeLoaded && backendReady;
         String detail;
         if (!modelPresent) {
             detail = "KHM R8 model invalid or incomplete: " + modelProblem;
         } else if (!nativeLoaded) {
             detail = "KHM R8 model found; native synthesis backend is not installed: "
                     + nativeLoadError;
+        } else if (!backendReady) {
+            detail = "Native library loaded, but it has not confirmed the Khmer R8 model/backend contract: "
+                    + nativeLoadError;
         } else {
-            detail = "Model and native backend loaded. Native synthesis must still pass runtime tests.";
+            detail = "Native backend reports ready. Real speech output still requires device testing.";
         }
         return new Status(modelPresent, nativeLoaded, ready, detail);
     }
@@ -113,6 +125,7 @@ final class KhmerR8Runtime {
     }
 
     // Required contract for a future, tested, ABI-compatible native backend.
+    private static native boolean nativeIsReady(String voiceDirectory);
     private static native byte[] nativeSynthesize(String text, String voiceDirectory);
     private static native void nativeStop();
 }
