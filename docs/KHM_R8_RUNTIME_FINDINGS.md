@@ -265,3 +265,44 @@ research only and are not an approved implementation path.
 - The Android TTS service reports Khmer available only after the real backend
   passes synthesis and device tests.
 - Existing system Google TTS is not overwritten or modified.
+
+## Additional Google TTS 3.11.12 archive comparison (2026-12-13)
+
+The separately uploaded 288,196,830-byte Google TTS 3.11.12 all-voices APK
+was inspected locally. It contains a Khmer voice directory
+`assets/voices/km-kh-x-khm/`, but its top-level protobuf metadata identifies
+**revision 5**, not the requested revision 8:
+
+- Revision 5 APK metadata: field 3 = 5; voice ID field 9 =
+  `km-kh-x-khm`; locale field 14 = `km-KH`.
+- Supplied R8 archive metadata: field 3 = 8; voice ID field 9 =
+  `km-kh-x-khm`; locale field 14 = `km-KH`.
+
+Both archives contain 18 corresponding voice files. Eight are byte-identical;
+ten differ, including the HMM `.voice`, G2P FST, compressed lexicon, rewrite
+FAR, tokenize/classify FAR, verbalize FAR, pipeline, and top-level metadata.
+Therefore the 3.11.12 bundled Khmer data is the same voice family but is not
+the user's KHM R8 package and must not be substituted for it.
+
+The 3.11.12 APK's native TTS libraries are present only under
+`lib/armeabi-v7a/` (32-bit ARM). The APK also exposes the same
+`AbstractTtsController` JNI lifecycle and the native protobuf descriptor
+names `SynthesisEngineSpecificRequest` and
+`SynthesisEngineSpecificResponse`. Its embedded engine-specific wrapper
+references `patts_request` / `patts_response`; the PATTS request descriptor
+contains `tts_input` and `request_params`, and request parameters include
+`buffered_mode` and `generate_diagnostics`. This is a useful protocol clue,
+but does not yet recover the complete serialized request/response schema or
+the Java-side controller call sequence.
+
+This APK is being used only as a static research reference. Its proprietary
+runtime is not copied into this project.
+
+## Strict KHM R8 package identity validation
+
+The installer previously checked only that metadata existed, which could
+accept an older KHM package placed under the R8 folder name. The installer now
+parses the top-level protobuf wire fields and requires all three exact values:
+revision field 3 = 8, voice ID field 9 = `km-kh-x-khm`, and locale field 14 =
+`km-KH`. The runtime's model inspection uses the same validator. A revision 5
+package is rejected before activation or synthesis readiness checks.
