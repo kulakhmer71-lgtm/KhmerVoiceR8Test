@@ -21,6 +21,11 @@ add_library(khmer_tts_runtime SHARED
     khmer_tts_runtime.cpp
 )
 
+# OpenFst's public headers live under src/include in its source tree.
+target_include_directories(khmer_tts_runtime PRIVATE
+    "${openfst_SOURCE_DIR}/src/include"
+)
+
 target_compile_features(khmer_tts_runtime PRIVATE cxx_std_17)
 target_compile_options(khmer_tts_runtime PRIVATE
     -Wall
