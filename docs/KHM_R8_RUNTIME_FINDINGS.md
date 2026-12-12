@@ -174,3 +174,60 @@ This is a compatibility assessment, not a statement that no independent
 implementation is possible. It records that neither generic HTS Engine nor
 the currently documented Google AI Edge model bundles can presently be
 treated as a working KHM R8 decoder.
+
+
+## Alternative Khmer TTS models investigated (2026-12-13)
+
+These are possible fallback or research candidates if the exact KHM R8 runtime
+cannot be implemented. None of them is the Google KHM R8 voice, and none is
+being substituted into the app without approval.
+
+### Meta MMS Khmer TTS
+
+- Model: `facebook/mms-tts-khm`
+- Architecture: VITS, end-to-end waveform generation.
+- Published model card reports 36.3 million parameters.
+- Transformers usage is documented; the checkpoint is not an Android-ready
+  APK or an ONNX/TFLite package.
+- License shown on the model card: CC-BY-NC 4.0 (non-commercial).
+- This is the smallest published Khmer model found in this search and may be
+  a candidate for a technical mobile-port experiment, subject to license
+  compatibility and conversion/runtime testing.
+- It has a different voice/model from Google KHM R8.
+
+### VoxPocket v6.3 Khmer + English
+
+- Model: `muyleanging/VoxPocket-v6`
+- Model card describes a 0.89B-parameter model, based on VoxCPM 1.5.
+- License shown: Apache-2.0, with model-specific attribution and voice-use
+  conditions described by its author.
+- It requires the VoxCPM runtime and model weights; the published instructions
+  are Python-based. It is not presently a lightweight Android-native engine.
+- It is a stronger research candidate for Khmer quality, but its size and
+  runtime make it unsuitable as the first fast Android integration target.
+
+### F5-TTS Khmer
+
+- Model: `REaksaa/F5-TTS-Khmer`
+- Model card describes approximately 345M parameters, 24 kHz output, and a
+  Khmer G2P frontend.
+- The model card shows MIT, but deployment/runtime details still need review.
+- It is not a direct KHM R8 decoder and has no verified Android-native package.
+
+### Recommended engineering decision
+
+1. Preserve KHM R8 as the primary target. Do not replace its assets or claim
+   another model is the same Google voice.
+2. Keep the current JNI readiness result false until actual synthesis tests pass.
+3. For the shortest independent proof-of-concept path, evaluate MMS Khmer VITS
+   conversion to ONNX and test CPU inference on Android. This is an optional
+   alternate voice and is blocked on the non-commercial license review.
+4. If the user requires the exact KHM R8 voice only, skip alternate-model
+   integration and continue reverse-engineering the permitted interface or
+   pursue a licensed compatible runtime.
+
+Sources reviewed:
+- Meta MMS Khmer model card: https://huggingface.co/facebook/mms-tts-khm
+- VoxPocket model card: https://huggingface.co/muyleanging/VoxPocket-v6
+- F5-TTS Khmer model card: https://huggingface.co/REaksaa/F5-TTS-Khmer
+- HTS Engine API: https://hts-engine.sourceforge.net/
