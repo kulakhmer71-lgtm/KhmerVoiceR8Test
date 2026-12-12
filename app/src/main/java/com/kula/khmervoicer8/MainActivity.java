@@ -24,7 +24,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class MainActivity extends Activity {
-    private static final String VOICE_URL = "https://redirector.gvt1.com/edgedl/android/tts/v15/km-kh-x-khm-r8.zvoice";
+    private static final String VOICE_URL = "https://dl.google.com/edgedl/android/tts/v15/km-kh-x-khm-r8.zvoice";
     private TextView status;
     private final Handler main = new Handler(Looper.getMainLooper());
     private DownloadManager downloadManager;
