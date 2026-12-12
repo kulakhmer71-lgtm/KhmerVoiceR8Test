@@ -1,0 +1,32 @@
+{
+  "package_id": "km-kh-x-khm",
+  "speaker": "khm",
+  "locale": "km-KH",
+  "revision": 8,
+  "archive_name": "khm.zip",
+  "archive_size": 3877550,
+  "archive_sha256": "e9413769bfc9674e8c0d13b013df13b9e192d7d40195d4bbc84254b550ed163f",
+  "entry_count": 20,
+  "payload_file_count": 18,
+  "sample_rate_hz": 22050,
+  "files": [
+    {"path":"km-kh-x-khm_8/voice_metadata","size":397,"sha256":"bcf024f410e7ec90672605a2168e4e39a6e57c79b0515a804aa436637332f006"},
+    {"path":"km-kh-x-khm_8/hmm/km_verbalize_spec.pb","size":1717,"sha256":"b9962e6ffd8bb04f2110f23d2e5afb604a50e790cab268ac7814e531fd153a72"},
+    {"path":"km-kh-x-khm_8/hmm/engine_hmm_22050_vocaine-embedded_mcep.cfg","size":6131,"sha256":"d6f7415528aafca5cba5bc80177aa7ed184b411c0e5094007e96bb93842440af"},
+    {"path":"km-kh-x-khm_8/hmm/compile_hmm_phoneme.cfg","size":7104,"sha256":"4f514591a0caa20f5a88e94352b6a72fc904779b1ffb8e44abe77e1131bfc3b7"},
+    {"path":"km-kh-x-khm_8/hmm/voice_metadata","size":35,"sha256":"6a07df6e81b3c21c5ee0d5c4a9f1c1fd7f2e97754aafd181ddc81c90ee86b6a4"},
+    {"path":"km-kh-x-khm_8/hmm/greco_hmm_voice_km_kh_khm_android_22050_phoneme_mcep_swop_ap_msd_bin_8bit.voice","size":671910,"sha256":"8ae05befb337e5bd4dbf7ae5df545e09f5a54e3396e15573c517350ff7e8292d"},
+    {"path":"km-kh-x-khm_8/hmm/project_hq","size":1674,"sha256":"9afe15aaf64f4af4eb2617aa7dcdffba339743100676c2cf0de83821e1808b9b"},
+    {"path":"km-kh-x-khm_8/hmm/verbalize_android.far","size":2035960,"sha256":"8c855e3a46c319de062099a05adc88ed7327cc6208c21f5ef7a5a0bb000e4a5e"},
+    {"path":"km-kh-x-khm_8/hmm/phonology.cfg","size":9339,"sha256":"38ad4ad7b40bfd0d8ea4fccf6f60cfe1dade9a2f4faa5433ae085cd98287f248"},
+    {"path":"km-kh-x-khm_8/hmm/pipeline","size":7769,"sha256":"94b5ff85b95bef65ea900dcef6bf555319b81dbbb63657e5bd6d7a782bc5e178"},
+    {"path":"km-kh-x-khm_8/hmm/rewrite_android.far","size":146952,"sha256":"eaf242285c720dde11675b841c3c7fac8466b5afb7f6f7a694d094390eca8ee1"},
+    {"path":"km-kh-x-khm_8/hmm/compressed_lexicon_km_kh.blex","size":660708,"sha256":"a0c58d4306fb57474ddd792c5bb10226f3e37acf35fe912497c78eb06e33f019"},
+    {"path":"km-kh-x-khm_8/hmm/phonology.pb","size":2362,"sha256":"6f6de0a138a45cd1cb328088855e31815560e9d50b474810a6cb65391b446f49"},
+    {"path":"km-kh-x-khm_8/hmm/g2p_m3_syls0_stress0_km-KH.fst","size":409243,"sha256":"b5a3622eb8e21b2848d977c3ea1ea84f7332a0526b5f3f4a9a56a4b0227cd4a9"},
+    {"path":"km-kh-x-khm_8/hmm/textnorm_params.pb","size":97,"sha256":"4dcfc89c4ccc5fdbdfec5ee9c1e95bf408de6a8875d8bd095fe83c69cc537b9f"},
+    {"path":"km-kh-x-khm_8/hmm/engine_config_km_kh.pb","size":99,"sha256":"7624f6cb41027df0c91a4a8c1ff1e5fdeb178a8ee3c144e8ec7fa6979f9de26d"},
+    {"path":"km-kh-x-khm_8/hmm/phoneme_hmm.params","size":5377,"sha256":"3cffcd7679fa3a6cb7fe7c3ef98bb3b05e554dfeec0fa57996a5a7bea0650e19"},
+    {"path":"km-kh-x-khm_8/hmm/tokenize_and_classify_android.far","size":2863722,"sha256":"dcd155fb736f96d239d14d1ed7feed042732e5dee8764dd1864e2ff04855cd1d"}
+  ]
+}
