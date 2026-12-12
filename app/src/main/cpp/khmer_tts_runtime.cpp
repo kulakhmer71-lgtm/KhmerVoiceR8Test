@@ -116,9 +116,9 @@ bool ValidateR8Assets(const std::string& root) {
     }
 
     std::string problem;
-    const std::string far_magic("\\x5c\\xf3\\xb2\\x7e", 4);
+    const std::string far_magic("\x5c\xf3\xb2\x7e", 4);
     if (!StartsWith(required[9], "PHONETIC-ARTS3", &problem)
-            || !StartsWith(required[10], std::string("\\xd6\\xfd\\xb2\\x7e", 4), &problem)
+            || !StartsWith(required[10], std::string("\xd6\xfd\xb2\x7e", 4), &problem)
             || !StartsWith(required[12], far_magic, &problem)
             || !StartsWith(required[13], far_magic, &problem)
             || !StartsWith(required[14], far_magic, &problem)) {
