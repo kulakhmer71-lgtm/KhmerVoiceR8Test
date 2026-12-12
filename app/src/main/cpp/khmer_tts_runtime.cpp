@@ -7,8 +7,8 @@
 #include <string>
 #include <sys/stat.h>
 
-#include <fst/extensions/far/far.h>
-#include <fst/fst.h>
+#include <openfst/extensions/far/far.h>
+#include <openfst/lib/fst.h>
 
 namespace {
 
