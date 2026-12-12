@@ -41,7 +41,7 @@ final class VoicePackageInstaller {
                 if (++entries > MAX_ENTRIES) throw new IllegalArgumentException("Too many archive entries");
                 String name = entry.getName();
                 if (name == null || name.isEmpty() || name.startsWith("/")
-                        || name.indexOf('\\\\') >= 0) {
+                        || name.indexOf('\\') >= 0) {
                     throw new SecurityException("Invalid archive path");
                 }
 
