@@ -205,16 +205,31 @@ public class MainActivity extends Activity {
     }
 
     private void testKhmerVoice() {
-        File voice = new File(getFilesDir(), "voice");
-        if (!new File(voice, "km-kh-x-khm_8/voice_metadata").isFile()) {
-            show("មិនទាន់មានទិន្នន័យ Khmer R8 ទេ។ សូមនាំចូល ឬទាញយក voice package ជាមុន។");
+        KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(getFilesDir());
+        if (!runtime.modelPresent) {
+            show("មិនទាន់មានទិន្នន័យ Khmer R8 ត្រឹមត្រូវទេ៖ " + runtime.detail);
             return;
         }
-        if (!KhmerR8Runtime.isAvailable(getFilesDir())) {
-            show("រកឃើញទិន្នន័យ Khmer R8 ប៉ុន្តែ Runtime សំយោគសំឡេងមិនទាន់មាន។ មិនអាចចាក់សំឡេងពិតបាននៅឡើយ។");
+        if (!runtime.nativeLoaded) {
+            show("ទិន្នន័យ Khmer R8 ត្រូវបានដំឡើងហើយ ប៉ុន្តែ Native Synthesis Engine មិនទាន់មាន៖ "
+                    + runtime.detail);
             return;
         }
-        show("Runtime រកឃើញ។ ការធ្វើតេស្តសំយោគពេញលេញត្រូវការភ្ជាប់ទៅមុខងារ TTS service។");
+        if (!runtime.ready) {
+            show("រកឃើញ Native Library ប៉ុន្តែវាមិនទាន់បញ្ជាក់ថាគាំទ្រ KHM R8 ទេ៖ "
+                    + runtime.detail);
+            return;
+        }
+
+        byte[] pcm = KhmerR8Runtime.synthesize(
+                "សួស្តី ខ្ញុំស្រឡាញ់ភាសាខ្មែរ។",
+                new File(getFilesDir(), "voice/km-kh-x-khm_8"));
+        if (pcm == null || pcm.length < 2 || (pcm.length & 1) != 0) {
+            show("Native Runtime មិនបានបង្កើតទិន្នន័យ PCM16 ត្រឹមត្រូវទេ។");
+            return;
+        }
+        show("Runtime បានបង្កើតទិន្នន័យ PCM16 ចំនួន " + pcm.length
+                + " bytes។ ត្រូវសាកល្បងសំឡេងលើឧបករណ៍ជាក់ស្ដែងបន្តទៀត។");
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
