@@ -231,3 +231,37 @@ Sources reviewed:
 - VoxPocket model card: https://huggingface.co/muyleanging/VoxPocket-v6
 - F5-TTS Khmer model card: https://huggingface.co/REaksaa/F5-TTS-Khmer
 - HTS Engine API: https://hts-engine.sourceforge.net/
+
+## Project scope freeze: exact KHM R8 only (2026-12-13)
+
+The project owner has explicitly confirmed that development must continue with
+the supplied Google legacy Khmer KHM R8 voice only. Do not integrate, substitute,
+or prioritize MMS, F5-TTS, VoxPocket, HTS-trained voices, or any other voice
+model in this project. The alternative-model notes above are historical
+research only and are not an approved implementation path.
+
+### Required implementation order
+
+1. Continue reverse-engineering the supplied legacy TTS runtime interface
+   without copying or redistributing proprietary Google binaries or code.
+2. Recover and document the actual Java controller lifecycle and the exact
+   protobuf classes/serialization used by the buffered synthesis methods.
+3. Determine the lawful, technically compatible route to execute the KHM R8
+   pipeline, including the Phonetic Arts HMM voice decoder and Vocaine vocoder.
+4. Implement a clean-room or separately licensed compatible runtime, with
+   small reproducible test vectors for Khmer text, intermediate parameters,
+   and PCM output.
+5. Connect the verified runtime to the existing Android TTS service.
+6. Keep native readiness false and return no synthetic PCM until real KHM R8
+   speech is generated and checked on-device.
+
+### Acceptance criteria
+
+- The installed model identity remains `km-kh-x-khm`, revision 8, locale
+  `km-KH`, 22,050 Hz.
+- Speech is generated from the actual supplied KHM R8 model assets.
+- The output contains audible Khmer speech, not silence, tones, placeholder
+  samples, or output from another installed TTS engine.
+- The Android TTS service reports Khmer available only after the real backend
+  passes synthesis and device tests.
+- Existing system Google TTS is not overwritten or modified.
