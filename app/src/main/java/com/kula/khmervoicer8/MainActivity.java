@@ -107,9 +107,10 @@ public class MainActivity extends Activity {
                     byte[] buf = new byte[8192]; int n; long total = 0;
                     while ((n = in.read(buf)) != -1) { fos.write(buf, 0, n); total += n; }
                     fos.flush();
-                    show("ទាញយកបានជោគជ័យ។ ទំហំ " + total + " bytes។ រក្សាទុកក្នុង app private storage។");
                 }
-            } catch (Exception e) { show("ទាញយកមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()); }
+                int files = VoicePackageInstaller.install(out, getFilesDir());
+                show("ទាញយក និងដំឡើងទិន្នន័យ Khmer R8 បាន។ Files: " + files + " | ទំហំ " + out.length() + " bytes។");
+            } catch (Exception e) { show("ទាញយក/ដំឡើងមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()); }
             finally { if (c != null) c.disconnect(); }
         }).start();
     }
