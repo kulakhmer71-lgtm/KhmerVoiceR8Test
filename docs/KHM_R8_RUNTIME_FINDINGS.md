@@ -106,3 +106,38 @@ The pipeline explicitly references streams and resources such as
   separate project with test vectors before connecting it to Android TTS.
 - Add real PCM synthesis tests; only then change the engine readiness result
   from unavailable to available.
+
+
+## Additional DEX string inspection (2026-12-13)
+
+A second inspection of the supplied APK's `classes.dex` confirmed additional
+controller diagnostics and protocol clues:
+
+- The DEX contains the MIME/protocol label
+  `application/vnd.google.proto; proto=speech.SynthesisEngineSpecificRequest`.
+- It contains controller failure messages for loading pipeline definitions,
+  initializing buffered synthesis, invalid response data, and malformed
+  protocol buffers.
+- It contains the Java-side method names
+  `initBufferedSession`, `readBuffered`, and `finalizeBufferedSession`,
+  alongside the JNI buffered methods.
+- These strings establish that the controller uses a protobuf-based
+  engine-specific request and a buffered local synthesis session. They do
+  **not** identify the concrete request/response message fields or the binary
+  schema required by the JNI calls. No protobuf schema has been verified yet.
+
+This means the buffered JNI entry points are not enough by themselves to build
+an interoperable controller. The next investigation must recover the Java
+call sequence and identify the concrete message classes passed to
+`jniSyncSetupBuffered` and returned by `jniSyncReadBuffered`. Until that is
+verified, the project must not guess protobuf layouts or pass fabricated
+buffers to the native library.
+
+## CI verification
+
+GitHub Actions run `49026870014` for commit
+`eb6015827f96e2ad1e4d5b5427a24b483c4db2a5` completed successfully. The
+`build` job completed Android SDK setup, NDK/CMake installation, Gradle
+configuration, native ABI debug APK build, and artifact upload. This verifies
+the current project builds for its configured ABIs; it does not verify Khmer
+speech synthesis.
