@@ -1,7 +1,6 @@
 #include <jni.h>
 
 #include <array>
-#include <cstdint>
 #include <fstream>
 #include <string>
 #include <sys/stat.h>
@@ -48,18 +47,24 @@ bool ValidateR8Assets(const std::string& root) {
         return false;
     }
     const std::string hmm = root + "/hmm/";
-    const std::array<std::string, 11> required = {{
+    const std::array<std::string, 17> required = {{
         root + "/voice_metadata",
         hmm + "voice_metadata",
         hmm + "pipeline",
         hmm + "phonology.pb",
+        hmm + "phonology.cfg",
         hmm + "engine_config_km_kh.pb",
         hmm + "phoneme_hmm.params",
+        hmm + "compile_hmm_phoneme.cfg",
+        hmm + "engine_hmm_22050_vocaine-embedded_mcep.cfg",
         hmm + "greco_hmm_voice_km_kh_khm_android_22050_phoneme_mcep_swop_ap_msd_bin_8bit.voice",
         hmm + "g2p_m3_syls0_stress0_km-KH.fst",
         hmm + "compressed_lexicon_km_kh.blex",
         hmm + "rewrite_android.far",
-        hmm + "tokenize_and_classify_android.far"
+        hmm + "tokenize_and_classify_android.far",
+        hmm + "verbalize_android.far",
+        hmm + "km_verbalize_spec.pb",
+        hmm + "textnorm_params.pb"
     }};
     for (const std::string& path : required) {
         if (!IsNonEmptyFile(path)) {
@@ -69,16 +74,18 @@ bool ValidateR8Assets(const std::string& root) {
     }
 
     std::string problem;
-    if (!StartsWith(required[6], "PHONETIC-ARTS3", &problem)
-            || !StartsWith(required[7], std::string("\xd6\xfd\xb2\x7e", 4), &problem)
-            || !StartsWith(required[9], std::string("\x5c\xf3\xb2\x7e", 4), &problem)
-            || !StartsWith(required[10], std::string("\x5c\xf3\xb2\x7e", 4), &problem)) {
+    const std::string far_magic("\x5c\xf3\xb2\x7e", 4);
+    if (!StartsWith(required[9], "PHONETIC-ARTS3", &problem)
+            || !StartsWith(required[10], std::string("\xd6\xfd\xb2\x7e", 4), &problem)
+            || !StartsWith(required[12], far_magic, &problem)
+            || !StartsWith(required[13], far_magic, &problem)
+            || !StartsWith(required[14], far_magic, &problem)) {
         g_backend_status = "KHM R8 asset check failed: " + problem;
         return false;
     }
 
     g_backend_status =
-            "KHM R8 package files and binary signatures verified. "
+            "All required KHM R8 package files and known binary signatures verified. "
             "The Phonetic Arts HMM decoder, linguistic pipeline runtime, "
             "and Vocaine vocoder are not integrated; synthesis is unavailable.";
     return true;
