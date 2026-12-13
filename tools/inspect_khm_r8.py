@@ -166,6 +166,19 @@ def probe_voice_container(data: bytes, limit: int = 96) -> dict:
     except ValueError as exc:
         parsed_header = None
         parse_error = str(exc)
+    payload_offset = parsed_header["header_bytes"] if parsed_header else None
+    payload = data[payload_offset:] if payload_offset is not None else b""
+    payload_histogram = [0] * 256
+    for byte in payload:
+        payload_histogram[byte] += 1
+    payload_entropy_bits = 0.0
+    if payload:
+        import math
+        for count in payload_histogram:
+            if count:
+                probability = count / len(payload)
+                payload_entropy_bits -= probability * math.log2(probability)
+
     return {
         "total_bytes": len(data),
         "prefix_bytes_reported": len(prefix),
@@ -177,6 +190,15 @@ def probe_voice_container(data: bytes, limit: int = 96) -> dict:
         },
         "parsed_text_header": parsed_header,
         "header_parse_error": parse_error,
+        "payload_audit": {
+            "offset": payload_offset,
+            "bytes": len(payload),
+            "sha256": hashlib.sha256(payload).hexdigest() if payload else None,
+            "unique_byte_values": sum(1 for count in payload_histogram if count),
+            "shannon_entropy_bits_per_byte": round(payload_entropy_bits, 6),
+            "first_64_bytes_hex": payload[:64].hex(),
+            "note": "Descriptive statistics only; no compression or HMM field layout is inferred.",
+        },
         "warning": "Only the textual header is parsed; the binary acoustic payload remains undecoded.",
     }
 
