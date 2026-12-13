@@ -188,14 +188,33 @@ public class MainActivity extends Activity {
                 return;
             }
             String localUri = cursor.getString(localCol);
-            if (localUri == null) throw new IllegalStateException("Downloaded file URI missing");
-            File downloaded = new File(Uri.parse(localUri).getPath());
-            if (!downloaded.isFile() || downloaded.length() < 1024)
-                throw new IllegalStateException("Downloaded voice file missing or too small");
+            if (localUri == null) throw new IllegalStateException("Download Manager returned no local URI");
+
+            // DownloadManager may expose a content:// URI on modern Android.
+            // Never convert that URI path into a raw File path; stream it via ContentResolver.
+            Uri downloadedUri = Uri.parse(localUri);
+            File downloaded = new File(getCacheDir(), "downloaded-khm-r8.zvoice");
+            long size = 0L;
+            try (InputStream in = getContentResolver().openInputStream(downloadedUri);
+                 FileOutputStream out = new FileOutputStream(downloaded)) {
+                if (in == null) throw new IllegalStateException("Cannot open Download Manager result URI");
+                byte[] buffer = new byte[16384];
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    size += count;
+                    if (size > 64L * 1024L * 1024L) {
+                        throw new IllegalArgumentException("Downloaded voice archive exceeds size limit");
+                    }
+                    out.write(buffer, 0, count);
+                }
+                out.getFD().sync();
+            }
+            if (size < 1024L) throw new IllegalStateException("Downloaded voice file is empty or too small");
+
             int files = VoicePackageInstaller.install(downloaded, getFilesDir());
-            long size = downloaded.length();
             activeDownloadId = -1L;
             show("ទាញយក និងនាំចូលបានជោគជ័យ។ Files: " + files + " | " + size + " bytes។");
+            if (downloaded.exists()) downloaded.delete();
         } catch (Exception e) {
             activeDownloadId = -1L;
             show("ទាញយកបាន ប៉ុន្តែនាំចូលមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage());
