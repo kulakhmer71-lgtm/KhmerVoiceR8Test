@@ -203,9 +203,9 @@ public class MainActivity extends Activity {
                     : "✗ ម៉ាស៊ីនសំយោគ KHM R8៖ មិនទាន់រួចរាល់\n");
             boolean neuralReady = KhmerNeuralTtsRuntime.isReady(getFilesDir());
             report.append(neuralReady
-                    ? "\\n✓ Khmer Neural VITS៖ ម៉ូដែលបានដំឡើងរួចរាល់ (22050 Hz)"
-                    : "\\n✗ Khmer Neural VITS៖ មិនទាន់បានទាញយកម៉ូដែល");
-            report.append("\\nព័ត៌មាន R8៖ ").append(runtime.detail);
+                    ? "\n✓ Khmer Neural VITS៖ ម៉ូដែលបានដំឡើងរួចរាល់ (22050 Hz)"
+                    : "\n✗ Khmer Neural VITS៖ មិនទាន់បានទាញយកម៉ូដែល");
+            report.append("\nព័ត៌មាន R8៖ ").append(runtime.detail);
             main.post(() -> {
                 if (runtimeStatus != null) runtimeStatus.setText(report.toString());
             });
