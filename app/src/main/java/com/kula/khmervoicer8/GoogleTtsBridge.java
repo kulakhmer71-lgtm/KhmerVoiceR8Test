@@ -110,16 +110,22 @@ final class GoogleTtsBridge {
                     continue;
                 }
                 String name = voice.getName() == null ? "" : voice.getName();
-                khmerVoices.add(name + (voice.isNetworkConnectionRequired()
-                        ? " (network)" : " (offline)"));
+                Set<String> features = voice.getFeatures();
+                boolean requiresNetwork = voice.isNetworkConnectionRequired();
+                boolean notInstalled = features != null
+                        && features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+                khmerVoices.add(name
+                        + (requiresNetwork ? " (network)" : " (offline)")
+                        + (notInstalled ? " (not installed)" : ""));
 
                 // Only accept the known Google Khmer R8 voice identifiers.
                 // A generic km-KH voice is not proof that the original R8 model is in use.
+                // Android may otherwise trigger a download or fall back while the voice
+                // package is not installed, so reject that state explicitly.
                 boolean exactR8 = name.equalsIgnoreCase("km-kh-x-khm-local")
                         || name.equalsIgnoreCase("km-kh-x-khm");
-                if (exactR8 && !voice.isNetworkConnectionRequired()) {
+                if (exactR8 && !requiresNetwork && !notInstalled) {
                     exactR8Voice = voice;
-                    break;
                 }
             }
         }
@@ -143,7 +149,18 @@ final class GoogleTtsBridge {
                     + bestOffline.getName() + " | កូដ៖ " + voiceResult);
             return;
         }
-        selectedVoiceName = bestOffline.getName();
+        // Verify that the engine reports the exact selected voice after setVoice().
+        // This is still only a device-engine diagnostic; it does not load the imported
+        // khm.zip model into the Google engine.
+        Voice confirmedVoice = google.getVoice();
+        if (confirmedVoice == null
+                || !bestOffline.getName().equals(confirmedVoice.getName())
+                || confirmedVoice.isNetworkConnectionRequired()) {
+            listener.onStatus("Google TTS មិនអាចបញ្ជាក់ថាបានជ្រើសរើស Khmer R8 offline voice ដដែលទេ។ "
+                    + "មិនចាប់ផ្ដើមអាន ដើម្បីជៀសវាងការប្រើសំឡេងផ្សេងជំនួស។");
+            return;
+        }
+        selectedVoiceName = confirmedVoice.getName();
 
         google.setOnUtteranceProgressListener(new UtteranceProgressListener() {
             @Override public void onStart(String utteranceId) {
