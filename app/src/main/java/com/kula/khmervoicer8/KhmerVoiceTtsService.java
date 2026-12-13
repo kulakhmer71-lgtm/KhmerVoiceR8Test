@@ -54,8 +54,14 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
             return;
         }
         try {
+            CharSequence requestedText = request.getCharSequenceText();
+            if (requestedText == null || requestedText.length() == 0) {
+                callback.error();
+                callback.done();
+                return;
+            }
             byte[] pcm = KhmerR8Runtime.synthesize(
-                    request.getCharSequenceText().toString(),
+                    requestedText.toString(),
                     new File(getFilesDir(), "voice/km-kh-x-khm_8"));
             if (stopped || pcm == null || pcm.length == 0) {
                 callback.error();
