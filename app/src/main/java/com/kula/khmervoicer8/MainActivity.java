@@ -78,8 +78,10 @@ public class MainActivity extends Activity {
         @Override public void onReceive(Context context, Intent intent) {
             if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
             long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
-            if (id != activeDownloadId) return;
+            if (id != activeDownloadId || processingDownload) return;
+            processingDownload = true;
             finishVoiceDownload(id);
+            processingDownload = false;
         }
     };
 
