@@ -105,7 +105,7 @@ def decode_metadata_identity(data: bytes) -> dict:
 def extract_pipeline_streams(pipeline: str) -> list[str]:
     """Return stream classnames only, excluding later resource declarations."""
     stream_section = pipeline.split("resource {", 1)[0]
-    return re.findall(r'classname:\\s*"([^"]+)"', stream_section)
+    return re.findall(r'classname:\s*"([^"]+)"', stream_section)
 
 
 def parse_flint_voice_header(data: bytes) -> dict:
@@ -121,9 +121,9 @@ def parse_flint_voice_header(data: bytes) -> dict:
     if end < 0:
         raise ValueError("missing FLINT DSP header terminator")
     payload_offset = end + len(b"</DSP>")
-    if data[payload_offset:payload_offset + 2] == b"\\r\\n":
+    if data[payload_offset:payload_offset + 2] == b"\r\n":
         payload_offset += 2
-    elif data[payload_offset:payload_offset + 1] == b"\\n":
+    elif data[payload_offset:payload_offset + 1] == b"\n":
         payload_offset += 1
     header = data[:payload_offset].decode("ascii")
     if "<FLINT-HMM-VOICE>" not in header:
@@ -131,7 +131,7 @@ def parse_flint_voice_header(data: bytes) -> dict:
 
     def value(tag: str) -> str:
         match = re.search(
-            rf"<{re.escape(tag)}>\\s*(.*?)\\s*</{re.escape(tag)}>",
+            rf"<{re.escape(tag)}>\s*(.*?)\s*</{re.escape(tag)}>",
             header,
             flags=re.DOTALL,
         )
@@ -224,22 +224,22 @@ def inspect(path: str) -> dict:
             pipeline = archive.read(files["hmm/pipeline"]).decode("utf-8")
             streams = extract_pipeline_streams(pipeline)
             check("pipeline_stream_order", streams == EXPECTED_STREAMS, json.dumps(streams))
-            connected = re.findall(r'from:\\s*"([^"]+)"\\s*to:\\s*"([^"]+)"', pipeline)
+            connected = re.findall(r'from:\s*"([^"]+)"\s*to:\s*"([^"]+)"', pipeline)
             check("pipeline_connections", len(connected) == 10, f"{len(connected)} stream connections found")
 
             phonology = archive.read(files["hmm/phonology.cfg"]).decode("utf-8")
-            all_phones = re.search(r'phone_defs\\.all\\s*\\{([^}]*)\\}', phonology)
+            all_phones = re.search(r'phone_defs\.all\s*\{([^}]*)\}', phonology)
             phones = re.findall(r'"([^"]+)"', all_phones.group(1)) if all_phones else []
             check("phonology_inventory", bool(phones), f"{len(phones)} phone labels declared")
 
             params = archive.read(files["hmm/phoneme_hmm.params"]).decode("utf-8")
-            context = re.search(r"context_size:\\s*(\\d+)", params)
+            context = re.search(r"context_size:\s*(\d+)", params)
             check("triphone_context", bool(context and int(context.group(1)) == 1),
                   f"context_size={context.group(1) if context else 'not found'}")
 
             runtime = archive.read(files["hmm/engine_hmm_22050_vocaine-embedded_mcep.cfg"]).decode("utf-8")
-            rate = re.search(r"engine_sample_rate\\s+(\\d+)", runtime)
-            excitation = re.search(r'hmms\\.excitation_type\\s+"([^"]+)"', runtime)
+            rate = re.search(r"engine_sample_rate\s+(\d+)", runtime)
+            excitation = re.search(r'hmms\.excitation_type\s+"([^"]+)"', runtime)
             sample_ok = bool(rate and int(rate.group(1)) == 22050)
             check("sample_rate", sample_ok, f"engine_sample_rate={rate.group(1) if rate else 'not found'}")
             check("vocoder_config", bool(excitation and excitation.group(1) == "vocaine_mcep_band_ap"),
