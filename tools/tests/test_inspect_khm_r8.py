@@ -59,6 +59,61 @@ class InspectorTests(unittest.TestCase):
             ["CopyStream", "BasicPronounceStream"],
         )
 
+    def test_flint_voice_header_fields(self):
+        header = b"""PHONETIC-ARTS3
+<FLINT-HMM-VOICE>
+<COMPRESSION>
+2
+</COMPRESSION>
+<CHECKSUM>
+3197503977
+</CHECKSUM>
+<DSP>
+<VOICE-TYPE>
+5
+</VOICE-TYPE>
+<SAMPLE-RATE>
+22050
+</SAMPLE-RATE>
+<FRAME-PERIOD>
+109
+</FRAME-PERIOD>
+<FREQ-WARPING>
+0.460
+</FREQ-WARPING>
+<MGC-GAMMA-STAGE>
+0
+</MGC-GAMMA-STAGE>
+</DSP>"""
+        result = inspector.parse_flint_voice_header(
+            header + b"binary-payload</FLINT-HMM-VOICE>"
+        )
+        self.assertEqual(result["compression"], "2")
+        self.assertEqual(result["checksum"], "3197503977")
+        self.assertEqual(result["sample_rate"], "22050")
+        self.assertEqual(result["frame_period"], "109")
+        self.assertEqual(result["payload_bytes"], len(b"binary-payload</FLINT-HMM-VOICE>"))
+        self.assertTrue(result["has_flint_footer"])
+
+    def test_flint_voice_header_rejects_truncation(self):
+        with self.assertRaises(ValueError):
+            inspector.parse_flint_voice_header(b"PHONETIC-ARTS3<FLINT-HMM-VOICE>")
+
+    def test_pipeline_resource_inventory(self):
+        pipeline = (
+            'resource {\\n name: "voice"\\n classname: "HmmVoiceResource"\\n'
+            ' params {\\n data_source {\\n path: "voice.voice"\\n }\\n }\\n}\\n'
+            'resource {\\n name: "lexicon"\\n classname: "LexiconResource"\\n'
+            ' params {\\n data_source {\\n path: "lexicon.blex"\\n }\\n }\\n}\\n'
+        )
+        self.assertEqual(
+            inspector.extract_pipeline_resources(pipeline),
+            [
+                {"name": "voice", "class": "HmmVoiceResource", "paths": ["voice.voice"]},
+                {"name": "lexicon", "class": "LexiconResource", "paths": ["lexicon.blex"]},
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
