@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private static final String VOICE_URL = "https://dl.google.com/edgedl/android/tts/v15/km-kh-x-khm-r8.zvoice";
     private TextView status;
     private TextView runtimeStatus;
+    private android.media.AudioTrack neuralTrack;
     private EditText googleText;
     private GoogleTtsBridge googleTtsBridge;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -140,6 +141,19 @@ public class MainActivity extends Activity {
         refreshRuntime.setText("ធ្វើបច្ចុប្បន្នភាពស្ថានភាព Khmer R8");
         refreshRuntime.setOnClickListener(v -> refreshRuntimeStatus());
         content.addView(refreshRuntime);
+
+        Button downloadNeural = new Button(this);
+        downloadNeural.setText("៦. ទាញយកម៉ាស៊ីនសំយោគខ្មែរពិត (ប្រហែល 115 MB)");
+        downloadNeural.setOnClickListener(v -> downloadNeuralModel());
+        content.addView(downloadNeural);
+        Button testNeural = new Button(this);
+        testNeural.setText("៧. បង្កើត និងស្ដាប់សំឡេងខ្មែរពិត");
+        testNeural.setOnClickListener(v -> testNeuralVoice());
+        content.addView(testNeural);
+        TextView neuralNote = new TextView(this);
+        neuralNote.setText("ម៉ាស៊ីន Neural Khmer ដំណើរការក្នុងទូរស័ព្ទដោយមិនចាំបាច់អ៊ីនធឺណិត បន្ទាប់ពីទាញយកម៉ូដែលម្តងរួច។ វាជាសំឡេងស្ត្រី Khmer VITS ដាច់ដោយឡែកពី Google R8។");
+        neuralNote.setTextSize(14);
+        content.addView(neuralNote);
 
         googleTtsBridge = new GoogleTtsBridge(this);
         TextView googleTitle = new TextView(this);
@@ -366,6 +380,69 @@ public class MainActivity extends Activity {
                 + " bytes។ ត្រូវសាកល្បងសំឡេងលើឧបករណ៍ជាក់ស្ដែងបន្តទៀត។");
     }
 
+    private void downloadNeuralModel() {
+        show("កំពុងទាញយកម៉ូដែល Khmer Neural 115 MB...");
+        new Thread(() -> {
+            try {
+                KhmerNeuralTtsRuntime.ensureDownloaded(getFilesDir(), (downloaded, total) -> {
+                    if (downloaded % (1024L * 1024L) < 65536L) {
+                        long percent = total > 0 ? downloaded * 100L / total : -1L;
+                        show("កំពុងទាញយក Khmer Neural៖ "
+                                + (percent >= 0 ? percent + "%" : downloaded + " bytes"));
+                    }
+                });
+                show("ទាញយក និងផ្ទៀងផ្ទាត់ម៉ូដែលបានជោគជ័យ។ អាចសាកល្បងសំឡេងបានហើយ។");
+                refreshRuntimeStatus();
+            } catch (Exception error) {
+                show("ទាញយកម៉ូដែលមិនបាន៖ " + error.getClass().getSimpleName()
+                        + " - " + error.getMessage());
+            }
+        }, "khmer-neural-download").start();
+    }
+
+    private void testNeuralVoice() {
+        show("កំពុងបង្កើតសំឡេងខ្មែរ...");
+        new Thread(() -> {
+            try {
+                byte[] pcm = KhmerNeuralTtsRuntime.synthesize(
+                        "សួស្តី ខ្ញុំស្រឡាញ់ភាសាខ្មែរ។", getFilesDir());
+                if (pcm == null || pcm.length < 2 || (pcm.length & 1) != 0) {
+                    throw new IllegalStateException("ម៉ាស៊ីនមិនបានបង្កើត PCM16 ត្រឹមត្រូវ");
+                }
+                main.post(() -> {
+                    try {
+                        if (neuralTrack != null) {
+                            neuralTrack.stop();
+                            neuralTrack.release();
+                        }
+                        neuralTrack = new android.media.AudioTrack(
+                                android.media.AudioManager.STREAM_MUSIC,
+                                KhmerNeuralTtsRuntime.SAMPLE_RATE,
+                                android.media.AudioFormat.CHANNEL_OUT_MONO,
+                                android.media.AudioFormat.ENCODING_PCM_16BIT,
+                                pcm.length,
+                                android.media.AudioTrack.MODE_STATIC);
+                        int written = neuralTrack.write(pcm, 0, pcm.length);
+                        if (written != pcm.length) {
+                            throw new IllegalStateException("AudioTrack accepted only "
+                                    + written + " of " + pcm.length + " bytes");
+                        }
+                        neuralTrack.play();
+                        show("បានបង្កើតសំឡេង PCM16 ពិត " + pcm.length
+                                + " bytes និងកំពុងចាក់សំឡេង។");
+                    } catch (Exception playbackError) {
+                        show("បង្កើតបាន ប៉ុន្តែចាក់សំឡេងមិនបាន៖ "
+                                + playbackError.getMessage());
+                    }
+                });
+            } catch (Exception error) {
+                show("សំយោគសំឡេងបរាជ័យ៖ " + error.getClass().getSimpleName()
+                        + " - " + error.getMessage()
+                        + "។ សូមទាញយកម៉ូដែលមុន ប្រសិនបើមិនទាន់បានទាញយក។");
+            }
+        }, "khmer-neural-synthesis").start();
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == 41 && resultCode == RESULT_OK && data != null) {
@@ -402,6 +479,8 @@ public class MainActivity extends Activity {
             receiverRegistered = false;
         }
         if (googleTtsBridge != null) googleTtsBridge.shutdown();
+        if (neuralTrack != null) { neuralTrack.release(); neuralTrack = null; }
+        KhmerNeuralTtsRuntime.close();
         super.onDestroy();
     }
 }
