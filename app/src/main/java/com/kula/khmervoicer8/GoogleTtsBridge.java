@@ -2,25 +2,30 @@ package com.kula.khmervoicer8;
 
 import android.content.Context;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 /**
- * Uses an already-installed Google TTS engine through Android's public TTS API.
+ * Diagnostic bridge to an already-installed Google TTS engine through Android's
+ * public API. This is a separate fallback/test path, not the KHM R8 decoder.
  * It does not copy, bundle, or modify Google's proprietary native libraries.
- * Speech is requested locally; a voice that requires network access is rejected.
  */
 final class GoogleTtsBridge {
     interface StatusListener {
         void onStatus(String message);
     }
 
+    private static final String UTTERANCE_ID = "khmer-google-offline-test";
     private final Context context;
     private TextToSpeech discovery;
     private TextToSpeech google;
-    private boolean closed;
+    private volatile boolean closed;
+    private volatile String selectedVoiceName = "";
 
     GoogleTtsBridge(Context context) {
         this.context = context.getApplicationContext();
@@ -32,6 +37,7 @@ final class GoogleTtsBridge {
             return;
         }
         closed = false;
+        selectedVoiceName = "";
         shutdownEngines();
         listener.onStatus("កំពុងស្វែងរក Google Text-to-Speech ដែលបានដំឡើងក្នុងទូរស័ព្ទ...");
         discovery = new TextToSpeech(context, initStatus -> {
@@ -46,10 +52,10 @@ final class GoogleTtsBridge {
             discovery.shutdown();
             discovery = null;
             if (engineName == null) {
-                listener.onStatus("រកមិនឃើញ Google TTS engine ទេ។ សូមដំឡើង Google Text-to-Speech APK ជាមុន។");
+                listener.onStatus("រកមិនឃើញ Google TTS engine ទេ។ សូមដំឡើង Google Text-to-Speech ជាមុន។");
                 return;
             }
-            listener.onStatus("រកឃើញ Google TTS: " + engineName + "។ កំពុងពិនិត្យសំឡេង Khmer...");
+            listener.onStatus("រកឃើញ Google TTS: " + engineName + "។ កំពុងពិនិត្យ Khmer voice...");
             google = new TextToSpeech(context, googleStatus -> {
                 if (closed) return;
                 if (googleStatus != TextToSpeech.SUCCESS || google == null) {
@@ -80,45 +86,84 @@ final class GoogleTtsBridge {
     private void synthesizeLocally(String text, StatusListener listener) {
         Locale khmer = new Locale("km", "KH");
         int availability = google.isLanguageAvailable(khmer);
-        if (availability == TextToSpeech.LANG_MISSING_DATA) {
-            listener.onStatus("Google TTS មាននៅលើទូរស័ព្ទ ប៉ុន្តែខ្វះទិន្នន័យសំឡេង Khmer។ សូមដំឡើង Khmer voice data ជាមុន។");
-            return;
-        }
         if (availability < TextToSpeech.LANG_AVAILABLE) {
-            listener.onStatus("Google TTS engine នេះមិនបង្ហាញភាសា Khmer (km-KH) ទេ។");
-            return;
-        }
-        int setResult = google.setLanguage(khmer);
-        if (setResult < TextToSpeech.LANG_AVAILABLE) {
-            listener.onStatus("មិនអាចជ្រើសរើសសំឡេង Khmer ក្នុង Google TTS បានទេ។");
+            listener.onStatus("Google TTS engine នេះមិនបង្ហាញភាសា Khmer (km-KH) ទេ។ កូដ៖ "
+                    + availability);
             return;
         }
 
-        String selectedVoice = null;
+        int setResult = google.setLanguage(khmer);
+        if (setResult < TextToSpeech.LANG_AVAILABLE) {
+            listener.onStatus("Google TTS មិនអាចជ្រើសរើសភាសា Khmer បានទេ។ កូដ៖ " + setResult);
+            return;
+        }
+
+        List<String> khmerVoices = new ArrayList<>();
+        Voice bestOffline = null;
         Set<Voice> voices = google.getVoices();
         if (voices != null) {
             for (Voice voice : voices) {
                 Locale locale = voice.getLocale();
-                if (locale != null
-                        && "km".equalsIgnoreCase(locale.getLanguage())
-                        && "KH".equalsIgnoreCase(locale.getCountry())
-                        && voice.getName() != null
-                        && voice.getName().toLowerCase(Locale.ROOT).contains("khm")
-                        && !voice.isNetworkConnectionRequired()) {
-                    google.setVoice(voice);
-                    selectedVoice = voice.getName();
-                    break;
+                if (locale == null
+                        || !"km".equalsIgnoreCase(locale.getLanguage())
+                        || !"KH".equalsIgnoreCase(locale.getCountry())) {
+                    continue;
+                }
+                String name = voice.getName() == null ? "" : voice.getName();
+                khmerVoices.add(name + (voice.isNetworkConnectionRequired()
+                        ? " (network)" : " (offline)"));
+                if (voice.isNetworkConnectionRequired()) continue;
+
+                boolean exactKhm = name.equalsIgnoreCase("km-kh-x-khm-local")
+                        || name.equalsIgnoreCase("km-kh-x-khm");
+                boolean likelyKhm = name.toLowerCase(Locale.ROOT).contains("khm");
+                if (bestOffline == null || exactKhm
+                        || (likelyKhm && !bestOffline.getName().toLowerCase(Locale.ROOT).contains("khm"))) {
+                    bestOffline = voice;
+                    if (exactKhm) break;
                 }
             }
         }
 
-        int result = google.speak(text, TextToSpeech.QUEUE_FLUSH, null, "khmer-google-offline-test");
-        if (result == TextToSpeech.SUCCESS) {
-            listener.onStatus(selectedVoice == null
-                    ? "បានបញ្ជាឱ្យ Google TTS អាន Khmer តាមសំឡេងក្នុងម៉ាស៊ីន។ កំពុងសាកល្បង..."
-                    : "បានជ្រើសរើសសំឡេងក្នុងម៉ាស៊ីន: " + selectedVoice + "។ កំពុងអាន...");
+        if (bestOffline == null) {
+            String names = khmerVoices.isEmpty() ? "គ្មាន voice ក្នុងបញ្ជី" : String.join(", ", khmerVoices);
+            listener.onStatus("រកឃើញ Google TTS ប៉ុន្តែមិនមាន Khmer voice offline ទេ។ Voices: " + names);
+            return;
+        }
+
+        int voiceResult = google.setVoice(bestOffline);
+        if (voiceResult != TextToSpeech.SUCCESS) {
+            listener.onStatus("រកឃើញ Khmer voice ប៉ុន្តែជ្រើសរើសមិនបាន។ Voice: "
+                    + bestOffline.getName() + " | កូដ៖ " + voiceResult);
+            return;
+        }
+        selectedVoiceName = bestOffline.getName();
+
+        google.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            @Override public void onStart(String utteranceId) {
+                if (UTTERANCE_ID.equals(utteranceId) && !closed) {
+                    listener.onStatus("Google TTS កំពុងអានដោយសំឡេង offline: " + selectedVoiceName);
+                }
+            }
+
+            @Override public void onDone(String utteranceId) {
+                if (UTTERANCE_ID.equals(utteranceId) && !closed) {
+                    listener.onStatus("Google TTS អានចប់ហើយ។ Voice: " + selectedVoiceName);
+                }
+            }
+
+            @Override public void onError(String utteranceId) {
+                if (UTTERANCE_ID.equals(utteranceId) && !closed) {
+                    listener.onStatus("Google TTS មានបញ្ហាពេលបង្កើតសំឡេង។ Voice: " + selectedVoiceName);
+                }
+            }
+        });
+
+        int result = google.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID);
+        if (result != TextToSpeech.SUCCESS) {
+            listener.onStatus("Google TTS បដិសេធសំណើអាន។ កូដ៖ " + result);
         } else {
-            listener.onStatus("Google TTS បដិសេធសំណើអាន។ កូដ: " + result);
+            listener.onStatus("បានផ្ញើអត្ថបទទៅ Google TTS។ កំពុងចាប់ផ្ដើមសំឡេង " + selectedVoiceName + "...");
         }
     }
 
