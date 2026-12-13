@@ -23,7 +23,8 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
     @Override public void onCreate() {
         super.onCreate();
-        runtimeReady = KhmerR8Runtime.isAvailable(getFilesDir());
+        runtimeReady = KhmerR8Runtime.isAvailable(getFilesDir())
+                || KhmerNeuralTtsRuntime.isReady(getFilesDir());
     }
 
     @Override public int onIsLanguageAvailable(String lang, String country, String variant) {
@@ -35,7 +36,8 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     @Override public int onLoadLanguage(String lang, String country, String variant) {
-        runtimeReady = KhmerR8Runtime.isAvailable(getFilesDir());
+        runtimeReady = KhmerR8Runtime.isAvailable(getFilesDir())
+                || KhmerNeuralTtsRuntime.isReady(getFilesDir());
         return onIsLanguageAvailable(lang, country, variant);
     }
 
@@ -47,16 +49,24 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         stopped = false;
         // Re-check after a user imports or replaces the package while the
         // Android TTS service is already alive.
-        runtimeReady = KhmerR8Runtime.isAvailable(getFilesDir());
+        boolean r8Ready = KhmerR8Runtime.isAvailable(getFilesDir());
+        boolean neuralReady = KhmerNeuralTtsRuntime.isReady(getFilesDir());
+        runtimeReady = r8Ready || neuralReady;
         if (!runtimeReady) {
             callback.error();
             callback.done();
             return;
         }
         try {
-            byte[] pcm = KhmerR8Runtime.synthesize(
-                    request.getCharSequenceText().toString(),
-                    new File(getFilesDir(), "voice/km-kh-x-khm_8"));
+            byte[] pcm;
+            if (r8Ready) {
+                pcm = KhmerR8Runtime.synthesize(
+                        request.getCharSequenceText().toString(),
+                        new File(getFilesDir(), "voice/km-kh-x-khm_8"));
+            } else {
+                pcm = KhmerNeuralTtsRuntime.synthesize(
+                        request.getCharSequenceText().toString(), getFilesDir());
+            }
             if (stopped || pcm == null || pcm.length == 0) {
                 callback.error();
                 callback.done();
@@ -102,5 +112,6 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     @Override protected void onStop() {
         stopped = true;
         KhmerR8Runtime.stop();
+        KhmerNeuralTtsRuntime.close();
     }
 }
