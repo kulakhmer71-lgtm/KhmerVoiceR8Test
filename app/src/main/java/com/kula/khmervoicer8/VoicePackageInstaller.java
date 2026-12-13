@@ -241,6 +241,43 @@ final class VoicePackageInstaller {
                         + relativePath);
             }
         }
+
+        // Reject corrupt or mismatched model assets during import, rather than
+        // accepting a ZIP that can never pass the native runtime bootstrap.
+        requirePrefix(new File(voice,
+                "hmm/greco_hmm_voice_km_kh_khm_android_22050_phoneme_mcep_swop_ap_msd_bin_8bit.voice"),
+                "PHONETIC-ARTS3".getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                "Phonetic Arts voice");
+        requirePrefix(new File(voice, "hmm/g2p_m3_syls0_stress0_km-KH.fst"),
+                new byte[] {(byte) 0xd6, (byte) 0xfd, (byte) 0xb2, 0x7e}, "G2P FST");
+        requirePrefix(new File(voice, "hmm/compressed_lexicon_km_kh.blex"),
+                "PHONETIC_ARTS lexicon\\nFormat 05\\n".getBytes(
+                        java.nio.charset.StandardCharsets.US_ASCII), "BLEX lexicon");
+        byte[] farMagic = new byte[] {0x5c, (byte) 0xf3, (byte) 0xb2, 0x7e};
+        requirePrefix(new File(voice, "hmm/rewrite_android.far"), farMagic, "rewrite FAR");
+        requirePrefix(new File(voice, "hmm/tokenize_and_classify_android.far"),
+                farMagic, "tokenize FAR");
+        requirePrefix(new File(voice, "hmm/verbalize_android.far"), farMagic, "verbalize FAR");
+    }
+
+    private static void requirePrefix(File file, byte[] expected, String label) throws Exception {
+        byte[] actual = new byte[expected.length];
+        try (FileInputStream input = new FileInputStream(file)) {
+            int offset = 0;
+            while (offset < actual.length) {
+                int count = input.read(actual, offset, actual.length - offset);
+                if (count < 0) break;
+                offset += count;
+            }
+            if (offset != expected.length) {
+                throw new IllegalArgumentException("Invalid " + label + " signature");
+            }
+        }
+        for (int i = 0; i < expected.length; i++) {
+            if (actual[i] != expected[i]) {
+                throw new IllegalArgumentException("Invalid " + label + " signature");
+            }
+        }
     }
 
     private static void deleteRecursively(File file) {
