@@ -78,7 +78,7 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
         return false;
     }
     std::ostringstream output;
-    output << path << ": " << entries << " FST entries; first types: " << types.str();
+    output << entries << " FST entries; first types: " << types.str();
     *summary = output.str();
     return true;
 }
@@ -134,26 +134,30 @@ bool ValidateR8Assets(const std::string& root) {
     }
 
     std::ostringstream report;
-    report << "KHM R8 package signatures valid. ";
+    report << "KHM R8 resources verified: 18/18 required files present; "
+              "voice, G2P and BLEX signatures valid. FAR archives: ";
     const std::array<size_t, 3> far_indices = {{13, 14, 15}};
     bool far_ok = true;
-    for (size_t index : far_indices) {
+    size_t far_readable = 0;
+    for (size_t position = 0; position < far_indices.size(); ++position) {
         std::string detail;
-        const bool current_ok = InspectFarArchive(required[index], &detail);
-        if (!far_ok) report << " | ";
-        report << detail;
+        const bool current_ok = InspectFarArchive(required[far_indices[position]], &detail);
+        if (position != 0) report << " | ";
+        report << (position == 0 ? "rewrite=" : position == 1 ? "tokenize=" : "verbalize=")
+               << detail;
+        if (current_ok) ++far_readable;
         far_ok = far_ok && current_ok;
     }
+    report << ". FAR readable: " << far_readable << "/3.";
     if (!far_ok) {
-        g_backend_status = report.str() + ". OpenFst FAR inspection failed.";
+        g_backend_status = report.str() + " One or more FAR archives failed OpenFst inspection.";
         return false;
     }
 
     g_backend_status = report.str()
-            + ". OpenFst successfully enumerated the FAR archives. "
-              "The custom KHM compact G2P FST, BLEX lexicon, Phonetic Arts HMM "
-              "decoder, linguistic pipeline runtime, and Vocaine vocoder are "
-              "not yet integrated; synthesis remains unavailable.";
+            + " SYNTHESIS NOT READY: compatible PATTS/Phonetic Arts HMM decoder, "
+              "custom compact G2P FST reader, BLEX reader, linguistic pipeline "
+              "and Vocaine waveform generator are not integrated. No PCM is generated.";
     return true;
 }
 
