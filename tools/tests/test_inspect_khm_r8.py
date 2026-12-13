@@ -66,6 +66,13 @@ class InspectorTests(unittest.TestCase):
         self.assertEqual(result["frequency_warping"], 0.460)
         self.assertEqual(result["header_bytes"], len(header))
         self.assertEqual(result["payload_bytes"], 9)
+        payload_audit = inspector.probe_voice_container(header + b"\x01\x02payload")["payload_audit"]
+        self.assertEqual(payload_audit["offset"], len(header))
+        self.assertEqual(payload_audit["bytes"], 9)
+        self.assertEqual(payload_audit["unique_byte_values"], len(set(b"\x01\x02payload")))
+        self.assertEqual(payload_audit["first_64_bytes_hex"], b"\x01\x02payload".hex())
+        self.assertEqual(len(payload_audit["sha256"]), 64)
+        self.assertIn("not inferred", payload_audit["note"])
 
     def test_pipeline_excludes_resource_classnames(self):
         pipeline = (
