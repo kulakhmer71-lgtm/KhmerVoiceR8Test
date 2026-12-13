@@ -1,4 +1,5 @@
 name: Android Debug APK
+# KHM R8 native engine validation
 on:
   push:
     branches: [ "main", "work/khm-r8-native-engine" ]
