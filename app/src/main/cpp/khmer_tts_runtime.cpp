@@ -203,8 +203,11 @@ bool ValidateR8Assets(const std::string& root) {
     // [10] is the acoustic .voice, [11] the custom G2P FST, [12] the BLEX
     // lexicon, and [13..15] the three Android grammar FAR archives.
     std::string voice_header_report;
-    if (!ParseFlintVoiceHeader(required[10], &voice_header_report)
-            || !StartsWith(required[11], g2p_magic, &problem)
+    if (!ParseFlintVoiceHeader(required[10], &voice_header_report)) {
+        g_backend_status = "KHM R8 asset check failed: " + voice_header_report;
+        return false;
+    }
+    if (!StartsWith(required[11], g2p_magic, &problem)
             || !StartsWith(required[12], blex_header, &problem)
             || !StartsWith(required[13], far_magic, &problem)
             || !StartsWith(required[14], far_magic, &problem)
