@@ -241,7 +241,7 @@ final class KhmerNeuralTtsRuntime {
                      environment, LongBuffer.wrap(ids), new long[] {1, ids.length});
              OnnxTensor inputLength = OnnxTensor.createTensor(
                      environment, LongBuffer.wrap(lengths), new long[] {1});
-             OrtSession.Result result = session.run(Map.of("x", input, "x_lengths", inputLength))) {
+             OrtSession.Result result = session.run(createInputs(input, inputLength))) {
             Object value = result.get(0).getValue();
             ArrayList<Float> samples = new ArrayList<>();
             flattenFloat(value, samples);
@@ -257,6 +257,14 @@ final class KhmerNeuralTtsRuntime {
             }
             return pcm;
         }
+    }
+
+    private static Map<String, OnnxTensor> createInputs(
+            OnnxTensor input, OnnxTensor inputLength) {
+        Map<String, OnnxTensor> values = new HashMap<>();
+        values.put("x", input);
+        values.put("x_lengths", inputLength);
+        return values;
     }
 
     private static void flattenFloat(Object value, ArrayList<Float> output) {
