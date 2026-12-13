@@ -63,6 +63,30 @@ public class VoicePackageInstallerTest {
     }
 
     @Test
+    public void installsOfficialArchiveWithModelFilesAtZipRoot() throws Exception {
+        String[] wrapped = completeEntries();
+        String[] direct = new String[wrapped.length - 1];
+        int index = 0;
+        for (String entry : wrapped) {
+            if (!entry.equals(ROOT)) {
+                direct[index++] = entry.substring(ROOT.length());
+            }
+        }
+        File archive = createArchive("official-root-layout.zvoice", direct);
+        File appFiles = temporary.newFolder("direct-root-app-files");
+
+        int extracted = VoicePackageInstaller.install(archive, appFiles);
+
+        assertEquals(18, extracted);
+        File installed = new File(appFiles, "voice/" + ROOT);
+        assertTrue(new File(installed, "voice_metadata").isFile());
+        assertTrue(new File(installed, "hmm/pipeline").isFile());
+        assertTrue(new File(installed,
+                "hmm/greco_hmm_voice_km_kh_khm_android_22050_phoneme_mcep_swop_ap_msd_bin_8bit.voice")
+                .isFile());
+    }
+
+    @Test
     public void rejectsTraversalAndKeepsExistingInstalledVoice() throws Exception {
         File appFiles = temporary.newFolder("protected-app-files");
         File valid = createArchive("valid.zip", completeEntries());
@@ -153,8 +177,8 @@ public class VoicePackageInstallerTest {
             for (String entryName : entries) {
                 zip.putNextEntry(new ZipEntry(entryName));
                 if (!entryName.endsWith("/")) {
-                    if (entryName.equals(ROOT + "voice_metadata")
-                            || entryName.equals(ROOT + "hmm/voice_metadata")) {
+                    if (entryName.equals("voice_metadata")
+                            || entryName.endsWith("/voice_metadata")) {
                         zip.write(validMetadata());
                     } else if (entryName.endsWith("padding.bin")) {
                         byte[] padding = new byte[2048];
