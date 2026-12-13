@@ -20,7 +20,7 @@ final class VoicePackageInstaller {
 
     private VoicePackageInstaller() {}
 
-    static int install(File archive, File appFilesDir) throws Exception {
+    static synchronized int install(File archive, File appFilesDir) throws Exception {
         if (archive == null || !archive.isFile() || archive.length() < 1024) {
             throw new IllegalArgumentException("Voice archive missing or too small");
         }
@@ -115,7 +115,12 @@ final class VoicePackageInstaller {
                 throw new IllegalStateException("Cannot move previous voice package to backup");
             }
             if (!stagingRoot.renameTo(liveRoot)) {
-                if (backup.exists()) backup.renameTo(liveRoot);
+                boolean restored = !backup.exists() || backup.renameTo(liveRoot);
+                if (!restored) {
+                    throw new IllegalStateException(
+                            "Cannot activate new voice package or restore previous package; "
+                                    + "previous package remains in voice-install-backup");
+                }
                 throw new IllegalStateException("Cannot activate new voice package");
             }
             deleteRecursively(backup);
