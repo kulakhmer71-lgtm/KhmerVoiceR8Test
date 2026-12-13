@@ -118,18 +118,24 @@ bool ValidateR8Assets(const std::string& root) {
 
     std::string problem;
     const std::string far_magic("\x5c\xf3\xb2\x7e", 4);
-    if (!StartsWith(required[9], "PHONETIC-ARTS3", &problem)
-            || !StartsWith(required[10], std::string("\xd6\xfd\xb2\x7e", 4), &problem)
-            || !StartsWith(required[12], far_magic, &problem)
+    const std::string g2p_magic("\xd6\xfd\xb2\x7e", 4);
+    const std::string blex_header = "PHONETIC_ARTS lexicon\nFormat 05\n";
+    // Keep these checks aligned with the required[] resource order above:
+    // [10] is the acoustic .voice, [11] the custom G2P FST, [12] the BLEX
+    // lexicon, and [13..15] the three Android grammar FAR archives.
+    if (!StartsWith(required[10], "PHONETIC-ARTS3", &problem)
+            || !StartsWith(required[11], g2p_magic, &problem)
+            || !StartsWith(required[12], blex_header, &problem)
             || !StartsWith(required[13], far_magic, &problem)
-            || !StartsWith(required[14], far_magic, &problem)) {
+            || !StartsWith(required[14], far_magic, &problem)
+            || !StartsWith(required[15], far_magic, &problem)) {
         g_backend_status = "KHM R8 asset check failed: " + problem;
         return false;
     }
 
     std::ostringstream report;
     report << "KHM R8 package signatures valid. ";
-    const std::array<size_t, 3> far_indices = {{12, 13, 14}};
+    const std::array<size_t, 3> far_indices = {{13, 14, 15}};
     bool far_ok = true;
     for (size_t index : far_indices) {
         std::string detail;
