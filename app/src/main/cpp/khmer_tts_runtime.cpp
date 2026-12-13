@@ -89,9 +89,10 @@ bool ValidateR8Assets(const std::string& root) {
         return false;
     }
     const std::string hmm = root + "/hmm/";
-    const std::array<std::string, 17> required = {{
+    const std::array<std::string, 18> required = {{
         root + "/voice_metadata",
         hmm + "voice_metadata",
+        hmm + "project_hq",
         hmm + "pipeline",
         hmm + "phonology.pb",
         hmm + "phonology.cfg",
