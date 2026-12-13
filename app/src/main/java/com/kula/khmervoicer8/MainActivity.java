@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
 
         googleTtsBridge = new GoogleTtsBridge(this);
         TextView googleTitle = new TextView(this);
-        googleTitle.setText("\nសាកល្បង Google Khmer Offline");
+        googleTitle.setText("\nសាកល្បង Google TTS របស់ទូរស័ព្ទ (ដាច់ដោយឡែកពី KHM R8)");
         googleTitle.setTextSize(19);
         content.addView(googleTitle);
         googleText = new EditText(this);
@@ -137,12 +137,12 @@ public class MainActivity extends Activity {
         googleText.setHint("បញ្ចូលអត្ថបទខ្មែរដែលចង់ឱ្យអាន");
         content.addView(googleText);
         Button googleTest = new Button(this);
-        googleTest.setText("៥. សាកល្បងអានដោយ Google TTS ក្នុងទូរស័ព្ទ");
+        googleTest.setText("៥. សាកល្បង Google TTS របស់ទូរស័ព្ទ (មិនមែន KHM R8)");
         googleTest.setOnClickListener(v -> googleTtsBridge.speakKhmer(
                 googleText.getText().toString(), this::show));
         content.addView(googleTest);
         TextView note = new TextView(this);
-        note.setText("\nចំណាំ៖ ប៊ូតុងសាកល្បងសំឡេងនឹងពិនិត្យថា Runtime អាចបង្កើតសំឡេងបានឬនៅ។ Runtime សំយោគ Khmer R8 មិនទាន់បានបញ្ចូលទេ ដូច្នេះមិនទាន់អាចចាក់សំឡេងពិតបានឡើយ។");
+        note.setText("\nចំណាំសំខាន់៖ ប៊ូតុងលេខ ៥ ប្រើ Google TTS ដែលបានដំឡើងក្នុងទូរស័ព្ទប៉ុណ្ណោះ។ វាមិនប្រើទិន្នន័យ KHM R8 ដែលបាននាំចូលទេ។ ប៊ូតុងលេខ ៤ ពិនិត្យ Native Runtime របស់ KHM R8 ដាច់ដោយឡែក។ KHM R8 Runtime ពិតប្រាកដមិនទាន់បានបញ្ចូលទេ។");
         note.setTextSize(14);
         content.addView(note);
         scroll.addView(content);
