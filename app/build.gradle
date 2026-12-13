@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId 'com.kula.khmervoicer8'
         minSdk 23
-        targetSdk 28
+        targetSdk 35
         versionCode 2
         versionName '0.2-native-foundation'
 
