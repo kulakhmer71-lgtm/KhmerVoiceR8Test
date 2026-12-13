@@ -101,10 +101,10 @@ class InspectorTests(unittest.TestCase):
 
     def test_pipeline_resource_inventory(self):
         pipeline = (
-            'resource {\\n name: "voice"\\n classname: "HmmVoiceResource"\\n'
-            ' params {\\n data_source {\\n path: "voice.voice"\\n }\\n }\\n}\\n'
-            'resource {\\n name: "lexicon"\\n classname: "LexiconResource"\\n'
-            ' params {\\n data_source {\\n path: "lexicon.blex"\\n }\\n }\\n}\\n'
+            'resource {\n name: "voice"\n classname: "HmmVoiceResource"\n'
+            ' params {\n data_source {\n path: "voice.voice"\n }\n }\n}\n'
+            'resource {\n name: "lexicon"\n classname: "LexiconResource"\n'
+            ' params {\n data_source {\n path: "lexicon.blex"\n }\n }\n}\n'
         )
         self.assertEqual(
             inspector.extract_pipeline_resources(pipeline),
