@@ -52,3 +52,22 @@ Research date: 2026-12-13
 ## Current conclusion
 
 The package import milestone is complete. The next blocking dependency is a compatible and legally usable KHM R8 synthesis runtime. The repository currently contains no such decoder/vocoder, and no code-only change to the installer can make the voice speak. The project should proceed by securing the runtime implementation or its documented specifications, then integrating and testing it stage by stage.
+## Additional legacy-engine compatibility audit (2026-12-11)
+
+Prior APK inspection reports in the project Library add an important lead:
+
+- MultiVoice 0.371 has a separate Google Legacy engine route that uses Android's public TextToSpeech API and queries installed Google voice names. The exact local voice identifier previously observed in public voice catalogs is km-kh-x-khm-local. Whether the user's installed Google TTS engine exposes it remains untested.
+- A recovered Google Legacy helper APK is a companion ContentProvider module signed with the same certificate as MultiVoice 0.371. It contains only a 32-bit ARM native library. The MultiVoice APK contains a 64-bit Google speech JNI library with matching JNI entry-point names, but matching exports alone do not establish compatibility with the older R8 HMM pipeline.
+- The helper's signature-protected IPC means rebuilding or repackaging it under a different key is not a valid drop-in replacement. A source-level integration, authorized ARM64 helper from its developer, or permission to use the required runtime is needed.
+- A separate Google TTS 3.15.16 APK inspection found Khmer voice metadata and a remote model template, but no embedded Khmer model files. This does not prove that this engine can load the original revision-8 archive.
+
+## Updated next-step priority
+
+1. Use the app's existing Google TTS bridge as a diagnostic only: enumerate the installed offline km-KH voices, prefer km-kh-x-khm-local when present, and report the selected voice plus actual utterance completion/error. This is not presented as native KHM R8 synthesis.
+2. If the installed Google TTS exposes a local Khmer voice, test it separately as an available system-engine path while preserving the original KHM R8 model unchanged.
+3. In parallel, request from the MultiVoice/Google Legacy developer either the source code, an authorized arm64-v8a legacy helper, or written integration guidance and redistribution permission. Do not copy a proprietary native library into this project merely because its JNI symbols appear compatible.
+4. Only after the correct runtime has been authorized and proven compatible should it replace the current fail-closed JNI foundation.
+
+## Diagnostic bridge change
+
+The app's Google TTS test bridge now reports Khmer voices found through Android's public TextToSpeech API, chooses an offline km-KH voice (preferring km-kh-x-khm-local / km-kh-x-khm), and reports utterance start, completion, or error. This makes the separate Google-engine test more informative. It does not change the KHM R8 readiness gate or claim that KHM R8 can synthesize.
