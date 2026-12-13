@@ -102,6 +102,12 @@ def decode_metadata_identity(data: bytes) -> dict:
     return values
 
 
+def extract_pipeline_streams(pipeline: str) -> list[str]:
+    """Return stream classnames only, excluding later resource declarations."""
+    stream_section = pipeline.split("resource {", 1)[0]
+    return re.findall(r'classname:\s*"([^"]+)"', stream_section)
+
+
 def inspect(path: str) -> dict:
     report = {
         "archive": path,
@@ -143,7 +149,7 @@ def inspect(path: str) -> dict:
             check("voice_identity", identity_ok, json.dumps(metadata, ensure_ascii=False))
 
             pipeline = archive.read(files["hmm/pipeline"]).decode("utf-8")
-            streams = re.findall(r'classname:\s*"([^"]+)"', pipeline)
+            streams = extract_pipeline_streams(pipeline)
             check("pipeline_stream_order", streams == EXPECTED_STREAMS, json.dumps(streams))
             connected = re.findall(r'from:\s*"([^"]+)"\s*to:\s*"([^"]+)"', pipeline)
             check("pipeline_connections", len(connected) == 10, f"{len(connected)} stream connections found")
