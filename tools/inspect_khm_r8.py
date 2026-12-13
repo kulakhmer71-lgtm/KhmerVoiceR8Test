@@ -105,13 +105,67 @@ def decode_metadata_identity(data: bytes) -> dict:
 def extract_pipeline_streams(pipeline: str) -> list[str]:
     """Return stream classnames only, excluding later resource declarations."""
     stream_section = pipeline.split("resource {", 1)[0]
-    return re.findall(r'classname:\s*"([^"]+)"', stream_section)
+    return re.findall(r'classname:\\s*"([^"]+)"', stream_section)
+
+
+def parse_flint_voice_header(data: bytes) -> dict:
+    """Parse the textual FLINT header, but leave its binary payload opaque.
+
+    The payload offset is the byte immediately following the closing DSP tag
+    and its line ending. Compression is reported as a declared value only;
+    no compression codec or model-field layout is inferred.
+    """
+    if not data.startswith(VOICE_HEADER):
+        raise ValueError("missing PHONETIC-ARTS3 signature")
+    end = data.find(b"</DSP>")
+    if end < 0:
+        raise ValueError("missing FLINT DSP header terminator")
+    payload_offset = end + len(b"</DSP>")
+    if data[payload_offset:payload_offset + 2] == b"\\r\\n":
+        payload_offset += 2
+    elif data[payload_offset:payload_offset + 1] == b"\\n":
+        payload_offset += 1
+    header = data[:payload_offset].decode("ascii")
+    if "<FLINT-HMM-VOICE>" not in header:
+        raise ValueError("missing FLINT-HMM-VOICE marker")
+
+    def value(tag: str) -> str:
+        match = re.search(
+            rf"<{re.escape(tag)}>\\s*(.*?)\\s*</{re.escape(tag)}>",
+            header,
+            flags=re.DOTALL,
+        )
+        if not match:
+            raise ValueError(f"missing or malformed {tag} field")
+        return match.group(1).strip()
+
+    try:
+        result = {
+            "compression_declared": int(value("COMPRESSION")),
+            "checksum_declared": int(value("CHECKSUM")),
+            "voice_type": int(value("VOICE-TYPE")),
+            "sample_rate_hz": int(value("SAMPLE-RATE")),
+            "frame_period": int(value("FRAME-PERIOD")),
+            "frequency_warping": float(value("FREQ-WARPING")),
+            "mgc_gamma_stage": int(value("MGC-GAMMA-STAGE")),
+            "header_bytes": payload_offset,
+            "payload_bytes": len(data) - payload_offset,
+        }
+    except ValueError as exc:
+        raise ValueError(f"invalid FLINT header value: {exc}") from exc
+    return result
 
 
 def probe_voice_container(data: bytes, limit: int = 96) -> dict:
-    """Return raw, non-interpreted bytes for format research; infer no fields."""
+    """Return raw prefix plus safely parsed text-header fields."""
     prefix = data[:limit]
     printable = "".join(chr(byte) if 32 <= byte < 127 else "." for byte in prefix)
+    try:
+        parsed_header = parse_flint_voice_header(data)
+        parse_error = None
+    except ValueError as exc:
+        parsed_header = None
+        parse_error = str(exc)
     return {
         "total_bytes": len(data),
         "prefix_bytes_reported": len(prefix),
@@ -121,7 +175,9 @@ def probe_voice_container(data: bytes, limit: int = 96) -> dict:
             "phonetic_arts3_at_offset_0": data.startswith(VOICE_HEADER),
             "flint_hmm_voice_marker_present": b"<FLINT-HMM-VOICE>" in data[:limit],
         },
-        "warning": "Raw evidence only; offsets and numeric fields are not decoded.",
+        "parsed_text_header": parsed_header,
+        "header_parse_error": parse_error,
+        "warning": "Only the textual header is parsed; the binary acoustic payload remains undecoded.",
     }
 
 
@@ -168,22 +224,22 @@ def inspect(path: str) -> dict:
             pipeline = archive.read(files["hmm/pipeline"]).decode("utf-8")
             streams = extract_pipeline_streams(pipeline)
             check("pipeline_stream_order", streams == EXPECTED_STREAMS, json.dumps(streams))
-            connected = re.findall(r'from:\s*"([^"]+)"\s*to:\s*"([^"]+)"', pipeline)
+            connected = re.findall(r'from:\\s*"([^"]+)"\\s*to:\\s*"([^"]+)"', pipeline)
             check("pipeline_connections", len(connected) == 10, f"{len(connected)} stream connections found")
 
             phonology = archive.read(files["hmm/phonology.cfg"]).decode("utf-8")
-            all_phones = re.search(r'phone_defs\.all\s*\{([^}]*)\}', phonology)
+            all_phones = re.search(r'phone_defs\\.all\\s*\\{([^}]*)\\}', phonology)
             phones = re.findall(r'"([^"]+)"', all_phones.group(1)) if all_phones else []
             check("phonology_inventory", bool(phones), f"{len(phones)} phone labels declared")
 
             params = archive.read(files["hmm/phoneme_hmm.params"]).decode("utf-8")
-            context = re.search(r"context_size:\s*(\d+)", params)
+            context = re.search(r"context_size:\\s*(\\d+)", params)
             check("triphone_context", bool(context and int(context.group(1)) == 1),
                   f"context_size={context.group(1) if context else 'not found'}")
 
             runtime = archive.read(files["hmm/engine_hmm_22050_vocaine-embedded_mcep.cfg"]).decode("utf-8")
-            rate = re.search(r"engine_sample_rate\s+(\d+)", runtime)
-            excitation = re.search(r'hmms\.excitation_type\s+"([^"]+)"', runtime)
+            rate = re.search(r"engine_sample_rate\\s+(\\d+)", runtime)
+            excitation = re.search(r'hmms\\.excitation_type\\s+"([^"]+)"', runtime)
             sample_ok = bool(rate and int(rate.group(1)) == 22050)
             check("sample_rate", sample_ok, f"engine_sample_rate={rate.group(1) if rate else 'not found'}")
             check("vocoder_config", bool(excitation and excitation.group(1) == "vocaine_mcep_band_ap"),
@@ -194,6 +250,11 @@ def inspect(path: str) -> dict:
             blex = archive.read(files["hmm/compressed_lexicon_km_kh.blex"])
             check("acoustic_voice_header", voice.startswith(VOICE_HEADER), f"header={voice[:len(VOICE_HEADER)]!r}; bytes={len(voice)}")
             report["acoustic_voice_probe"] = probe_voice_container(voice)
+            parsed = report["acoustic_voice_probe"]["parsed_text_header"]
+            check("flint_text_header", parsed is not None,
+                  json.dumps(parsed) if parsed is not None else report["acoustic_voice_probe"]["header_parse_error"])
+            check("voice_header_matches_runtime", bool(parsed and parsed["sample_rate_hz"] == (int(rate.group(1)) if rate else -1)),
+                  "FLINT header sample rate matches runtime config" if parsed else "FLINT header could not be parsed")
             check("g2p_serialized_type", G2P_TYPE in g2p[:128], f"custom type marker present; bytes={len(g2p)}")
             check("blex_header", blex.startswith(BLEX_HEADER), f"Format 05 header; bytes={len(blex)}")
 
