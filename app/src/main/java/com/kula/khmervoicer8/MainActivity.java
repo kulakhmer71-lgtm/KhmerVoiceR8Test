@@ -167,7 +167,9 @@ public class MainActivity extends Activity {
 
     private void refreshRuntimeStatus() {
         if (runtimeStatus == null) return;
-        runtimeStatus.setText("កំពុងពិនិត្យ...");
+        main.post(() -> {
+            if (runtimeStatus != null) runtimeStatus.setText("កំពុងពិនិត្យ...");
+        });
         new Thread(() -> {
             KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(getFilesDir());
             StringBuilder report = new StringBuilder();
