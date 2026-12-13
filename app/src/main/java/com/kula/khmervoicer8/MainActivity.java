@@ -34,6 +34,45 @@ public class MainActivity extends Activity {
     private DownloadManager downloadManager;
     private long activeDownloadId = -1L;
     private boolean receiverRegistered = false;
+    private boolean processingDownload = false;
+
+    private final Runnable downloadPoll = new Runnable() {
+        @Override public void run() {
+            if (activeDownloadId == -1L || processingDownload) return;
+            DownloadManager.Query query = new DownloadManager.Query().setFilterById(activeDownloadId);
+            try (Cursor cursor = downloadManager.query(query)) {
+                if (cursor == null || !cursor.moveToFirst()) {
+                    activeDownloadId = -1L;
+                    show("រកមិនឃើញកំណត់ត្រាការទាញយក។ សូមពិនិត្យ Notification ឬសាកម្ដងទៀត។");
+                    return;
+                }
+                int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                int reasonCol = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
+                int downloadedCol = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+                int totalCol = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
+                int state = cursor.getInt(statusCol);
+                long downloaded = cursor.getLong(downloadedCol);
+                long total = cursor.getLong(totalCol);
+                if (state == DownloadManager.STATUS_SUCCESSFUL || state == DownloadManager.STATUS_FAILED) {
+                    processingDownload = true;
+                    finishVoiceDownload(activeDownloadId);
+                    processingDownload = false;
+                    return;
+                }
+                if (state == DownloadManager.STATUS_PAUSED) {
+                    show("ការទាញយកត្រូវបានផ្អាក។ កូដ៖ " + cursor.getInt(reasonCol));
+                } else if (state == DownloadManager.STATUS_RUNNING) {
+                    String progress = total > 0 ? (downloaded * 100L / total) + "%" : downloaded + " bytes";
+                    show("កំពុងទាញយក Khmer R8៖ " + progress + " (" + downloaded + "/" + total + " bytes)");
+                } else {
+                    show("កំពុងរង់ចាំ Android Download Manager ចាប់ផ្ដើមទាញយក...");
+                }
+            } catch (Exception error) {
+                show("មិនអាចពិនិត្យស្ថានភាពទាញយក៖ " + error.getClass().getSimpleName());
+            }
+            if (activeDownloadId != -1L) main.postDelayed(this, 1000L);
+        }
+    };
 
     private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
@@ -114,8 +153,11 @@ public class MainActivity extends Activity {
     private void registerDownloadReceiver() {
         if (receiverRegistered) return;
         IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        // DownloadManager sends this completion broadcast from its own package.
+        // EXPORTED is required on Android versions that treat it as an external sender;
+        // the receiver still accepts only the exact active download ID.
         ContextCompat.registerReceiver(
-                this, downloadReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+                this, downloadReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
         receiverRegistered = true;
     }
 
@@ -165,7 +207,9 @@ public class MainActivity extends Activity {
             request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS,
                 "km-kh-x-khm-r8.zvoice");
             activeDownloadId = downloadManager.enqueue(request);
-            show("បានផ្ញើសំណើទៅ Android Download Manager។ អាចមើលវឌ្ឍនភាពក្នុង Notification។");
+            show("បានចាប់ផ្ដើមការទាញយក។ កម្មវិធីនឹងបង្ហាញវឌ្ឍនភាព និងលទ្ធផលដោយស្វ័យប្រវត្តិ។");
+            main.removeCallbacks(downloadPoll);
+            main.post(downloadPoll);
         } catch (Exception e) {
             activeDownloadId = -1L;
             show("ចាប់ផ្ដើមទាញយកមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage());
@@ -173,6 +217,7 @@ public class MainActivity extends Activity {
     }
 
     private void finishVoiceDownload(long id) {
+        main.removeCallbacks(downloadPoll);
         DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
         try (Cursor cursor = downloadManager.query(query)) {
             if (cursor == null || !cursor.moveToFirst()) throw new IllegalStateException("Download record not found");
