@@ -45,6 +45,9 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
     @Override protected void onSynthesizeText(SynthesisRequest request, SynthesisCallback callback) {
         stopped = false;
+        // Re-check after a user imports or replaces the package while the
+        // Android TTS service is already alive.
+        runtimeReady = KhmerR8Runtime.isAvailable(getFilesDir());
         if (!runtimeReady) {
             callback.error();
             return;
@@ -62,13 +65,26 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                 callback.error();
                 return;
             }
+            int maxChunk = callback.getMaxBufferSize();
+            if (maxChunk <= 0) {
+                callback.error();
+                callback.done();
+                return;
+            }
             int offset = 0;
             while (offset < pcm.length && !stopped) {
-                int count = Math.min(8192, pcm.length - offset);
-                callback.audioAvailable(pcm, offset, count);
+                int count = Math.min(maxChunk, pcm.length - offset);
+                int result = callback.audioAvailable(pcm, offset, count);
+                if (result != TextToSpeech.SUCCESS) {
+                    stopped = result == TextToSpeech.STOPPED;
+                    if (!stopped) callback.error();
+                    callback.done();
+                    return;
+                }
                 offset += count;
             }
-            if (stopped) callback.error(); else callback.done();
+            if (stopped) callback.error();
+            callback.done();
         } catch (Throwable error) {
             callback.error();
         }
