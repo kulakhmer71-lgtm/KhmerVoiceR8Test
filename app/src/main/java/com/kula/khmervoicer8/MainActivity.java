@@ -31,6 +31,7 @@ public class MainActivity extends Activity {
     private TextView runtimeStatus;
     private android.media.AudioTrack neuralTrack;
     private EditText neuralText;
+    private byte[] lastNeuralPcm;
     private EditText googleText;
     private GoogleTtsBridge googleTtsBridge;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -151,6 +152,10 @@ public class MainActivity extends Activity {
         testNeural.setText("៧. បង្កើត និងស្ដាប់សំឡេងខ្មែរពិត");
         testNeural.setOnClickListener(v -> testNeuralVoice());
         content.addView(testNeural);
+        Button saveNeural = new Button(this);
+        saveNeural.setText("៨. រក្សាទុកសំឡេងដែលបានបង្កើតជា WAV");
+        saveNeural.setOnClickListener(v -> saveNeuralWav());
+        content.addView(saveNeural);
         TextView neuralNote = new TextView(this);
         neuralNote.setText("ម៉ាស៊ីន Neural Khmer ដំណើរការក្នុងទូរស័ព្ទដោយមិនចាំបាច់អ៊ីនធឺណិត បន្ទាប់ពីទាញយកម៉ូដែលម្តងរួច។ វាជាសំឡេងស្ត្រី Khmer VITS ដាច់ដោយឡែកពី Google R8។");
         neuralNote.setTextSize(14);
@@ -389,6 +394,61 @@ public class MainActivity extends Activity {
                 + " bytes។ ត្រូវសាកល្បងសំឡេងលើឧបករណ៍ជាក់ស្ដែងបន្តទៀត។");
     }
 
+    private void saveNeuralWav() {
+        byte[] pcm = lastNeuralPcm;
+        if (pcm == null || pcm.length < 2) {
+            show("សូមបង្កើតសំឡេងជាមុនសិន ទើបអាចរក្សាទុក WAV បាន។");
+            return;
+        }
+        File music = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        if (music == null) {
+            show("មិនអាចចូលទីតាំងរក្សាទុកសំឡេងបានទេ។");
+            return;
+        }
+        File folder = new File(music, "KhmerVoice");
+        if (!folder.exists() && !folder.mkdirs()) {
+            show("មិនអាចបង្កើតថត KhmerVoice សម្រាប់ WAV បានទេ។");
+            return;
+        }
+        File output = new File(folder, "khmer-tts-" + System.currentTimeMillis() + ".wav");
+        try (FileOutputStream stream = new FileOutputStream(output)) {
+            writeAscii(stream, "RIFF");
+            writeIntLittleEndian(stream, 36 + pcm.length);
+            writeAscii(stream, "WAVE");
+            writeAscii(stream, "fmt ");
+            writeIntLittleEndian(stream, 16);
+            writeShortLittleEndian(stream, 1);
+            writeShortLittleEndian(stream, 1);
+            writeIntLittleEndian(stream, KhmerNeuralTtsRuntime.SAMPLE_RATE);
+            writeIntLittleEndian(stream, KhmerNeuralTtsRuntime.SAMPLE_RATE * 2);
+            writeShortLittleEndian(stream, 2);
+            writeShortLittleEndian(stream, 16);
+            writeAscii(stream, "data");
+            writeIntLittleEndian(stream, pcm.length);
+            stream.write(pcm);
+            stream.getFD().sync();
+            show("បានរក្សាទុក WAV រួចរាល់៖ " + output.getAbsolutePath());
+        } catch (Exception error) {
+            show("រក្សាទុក WAV បរាជ័យ៖ " + error.getMessage());
+        }
+    }
+
+    private static void writeAscii(FileOutputStream stream, String value) throws Exception {
+        stream.write(value.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+    }
+
+    private static void writeIntLittleEndian(FileOutputStream stream, int value) throws Exception {
+        stream.write(value & 0xff);
+        stream.write((value >>> 8) & 0xff);
+        stream.write((value >>> 16) & 0xff);
+        stream.write((value >>> 24) & 0xff);
+    }
+
+    private static void writeShortLittleEndian(FileOutputStream stream, int value) throws Exception {
+        stream.write(value & 0xff);
+        stream.write((value >>> 8) & 0xff);
+    }
+
     private void downloadNeuralModel() {
         show("កំពុងទាញយកម៉ូដែល Khmer Neural 115 MB...");
         new Thread(() -> {
@@ -420,6 +480,7 @@ public class MainActivity extends Activity {
                 }
                 main.post(() -> {
                     try {
+                        lastNeuralPcm = pcm;
                         if (neuralTrack != null) {
                             neuralTrack.stop();
                             neuralTrack.release();
