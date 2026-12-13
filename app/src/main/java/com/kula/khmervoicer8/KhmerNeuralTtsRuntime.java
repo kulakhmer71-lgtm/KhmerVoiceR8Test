@@ -34,9 +34,9 @@ final class KhmerNeuralTtsRuntime {
     static final int SAMPLE_RATE = 22050;
     static final String MODEL_ID = "sengtha/khmer-tts-female-v2";
     private static final String MODEL_URL =
-            "https://huggingface.co/sengtha/khmer-tts-female-v2/resolve/main/khmer_tts_v3.onnx";
+            "https://iany.app/models/sengtha/khmer-tts-female-v2/resolve/main/khmer_tts_v3.onnx";
     private static final String META_URL =
-            "https://huggingface.co/sengtha/khmer-tts-female-v2/resolve/main/tts_meta.json";
+            "https://iany.app/models/sengtha/khmer-tts-female-v2/resolve/main/tts_meta.json";
     private static final String MODEL_SHA256 =
             "4a7dbd45b74892c83d95bf742d380725c977db481f0163701b519c568d206a12";
     private static final long MODEL_SIZE_LIMIT = 130L * 1024L * 1024L;
