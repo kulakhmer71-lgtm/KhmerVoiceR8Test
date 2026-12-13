@@ -1,6 +1,8 @@
 #include <jni.h>
 
 #include <array>
+#include <cstdlib>
+#include <iterator>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -83,6 +85,83 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
     return true;
 }
 
+
+bool ParseFlintVoiceHeader(const std::string& path, std::string* summary) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input) {
+        *summary = "Cannot open FLINT-HMM voice file.";
+        return false;
+    }
+    const std::string bytes((std::istreambuf_iterator<char>(input)),
+                            std::istreambuf_iterator<char>());
+    const std::string signature = "PHONETIC-ARTS3";
+    if (bytes.compare(0, signature.size(), signature) != 0) {
+        *summary = "Invalid PHONETIC-ARTS3 signature.";
+        return false;
+    }
+    const size_t dsp_end = bytes.find("</DSP>");
+    if (dsp_end == std::string::npos) {
+        *summary = "FLINT-HMM DSP header terminator is missing.";
+        return false;
+    }
+    size_t payload_offset = dsp_end + 6;
+    if (bytes.compare(payload_offset, 2, "\r\n") == 0) payload_offset += 2;
+    else if (bytes.compare(payload_offset, 1, "\n") == 0) ++payload_offset;
+    const std::string header = bytes.substr(0, payload_offset);
+    if (header.find("<FLINT-HMM-VOICE>") == std::string::npos) {
+        *summary = "FLINT-HMM voice marker is missing.";
+        return false;
+    }
+
+    auto read_number = [&header](const std::string& tag, double* value) -> bool {
+        const std::string open = "<" + tag + ">";
+        const std::string close = "</" + tag + ">";
+        const size_t begin = header.find(open);
+        if (begin == std::string::npos) return false;
+        const size_t value_begin = begin + open.size();
+        const size_t end = header.find(close, value_begin);
+        if (end == std::string::npos) return false;
+        const std::string field = header.substr(value_begin, end - value_begin);
+        char* tail = nullptr;
+        const double parsed = std::strtod(field.c_str(), &tail);
+        if (tail == field.c_str()) return false;
+        while (*tail == ' ' || *tail == '\t' || *tail == '\r' || *tail == '\n') ++tail;
+        if (*tail != '\0') return false;
+        *value = parsed;
+        return true;
+    };
+
+    double compression = 0, voice_type = 0, sample_rate = 0;
+    double frame_period = 0, warping = 0;
+    if (!read_number("COMPRESSION", &compression)
+            || !read_number("VOICE-TYPE", &voice_type)
+            || !read_number("SAMPLE-RATE", &sample_rate)
+            || !read_number("FRAME-PERIOD", &frame_period)
+            || !read_number("FREQ-WARPING", &warping)) {
+        *summary = "One or more required FLINT-HMM header fields are malformed.";
+        return false;
+    }
+    const size_t payload_bytes = bytes.size() - payload_offset;
+    if (compression != 2 || voice_type != 5 || sample_rate != 22050
+            || frame_period != 109 || warping < 0.459 || warping > 0.461
+            || payload_bytes == 0) {
+        std::ostringstream detail;
+        detail << "Unexpected FLINT-HMM header: compression=" << compression
+               << ", voice_type=" << voice_type << ", sample_rate=" << sample_rate
+               << ", frame_period=" << frame_period << ", warping=" << warping
+               << ", payload_bytes=" << payload_bytes;
+        *summary = detail.str();
+        return false;
+    }
+    std::ostringstream detail;
+    detail << "FLINT-HMM header parsed; sample_rate=" << sample_rate
+           << " Hz, frame_period=" << frame_period
+           << ", payload_bytes=" << payload_bytes
+           << " (payload encoding remains opaque).";
+    *summary = detail.str();
+    return true;
+}
+
 bool ValidateR8Assets(const std::string& root) {
     if (root.empty()) {
         g_backend_status = "KHM R8 asset check failed: voice directory is empty.";
@@ -123,7 +202,8 @@ bool ValidateR8Assets(const std::string& root) {
     // Keep these checks aligned with the required[] resource order above:
     // [10] is the acoustic .voice, [11] the custom G2P FST, [12] the BLEX
     // lexicon, and [13..15] the three Android grammar FAR archives.
-    if (!StartsWith(required[10], "PHONETIC-ARTS3", &problem)
+    std::string voice_header_report;
+    if (!ParseFlintVoiceHeader(required[10], &voice_header_report)
             || !StartsWith(required[11], g2p_magic, &problem)
             || !StartsWith(required[12], blex_header, &problem)
             || !StartsWith(required[13], far_magic, &problem)
@@ -135,7 +215,8 @@ bool ValidateR8Assets(const std::string& root) {
 
     std::ostringstream report;
     report << "KHM R8 resources verified: 18/18 required files present; "
-              "voice, G2P and BLEX signatures valid. FAR archives: ";
+              << voice_header_report
+              << " G2P and BLEX signatures valid. FAR archives: ";
     const std::array<size_t, 3> far_indices = {{13, 14, 15}};
     bool far_ok = true;
     size_t far_readable = 0;
