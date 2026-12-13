@@ -470,10 +470,10 @@ public class MainActivity extends Activity {
     }
 
     private void testNeuralVoice() {
+        String text = neuralText.getText().toString();
         show("កំពុងបង្កើតសំឡេងខ្មែរ...");
         new Thread(() -> {
             try {
-                String text = neuralText.getText().toString();
                 byte[] pcm = KhmerNeuralTtsRuntime.synthesize(text, getFilesDir());
                 if (pcm == null || pcm.length < 2 || (pcm.length & 1) != 0) {
                     throw new IllegalStateException("ម៉ាស៊ីនមិនបានបង្កើត PCM16 ត្រឹមត្រូវ");
