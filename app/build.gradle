@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+// Signing material is supplied only by GitHub Actions environment variables.
+// Never store keystore bytes or passwords in this repository.
+def releaseStoreFile = System.getenv("KEYSTORE_FILE")
+def releaseStorePassword = System.getenv("KEYSTORE_PASSWORD")
+def releaseKeyAlias = System.getenv("KEY_ALIAS")
+def releaseKeyPassword = System.getenv("KEY_PASSWORD")
+
 android {
     namespace 'com.kula.khmervoicer8'
     compileSdk 35
@@ -25,6 +32,35 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            // Values are intentionally read from the process environment.
+            // The release workflow validates that all four values are present.
+            if (releaseStoreFile != null && !releaseStoreFile.isBlank()) {
+                storeFile file(releaseStoreFile)
+            }
+            if (releaseStorePassword != null) {
+                storePassword releaseStorePassword
+            }
+            if (releaseKeyAlias != null) {
+                keyAlias releaseKeyAlias
+            }
+            if (releaseKeyPassword != null) {
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Keep the existing debug build independent from release secrets.
+        }
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+        }
+    }
+
     externalNativeBuild {
         cmake {
             path file('src/main/cpp/CMakeLists.txt')
@@ -32,7 +68,6 @@ android {
         }
     }
 }
-
 
 dependencies {
     implementation 'androidx.core:core:1.15.0'
