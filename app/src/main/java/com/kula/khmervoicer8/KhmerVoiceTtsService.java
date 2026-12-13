@@ -109,9 +109,13 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         }
     }
 
+    @Override public void onDestroy() {
+        KhmerNeuralTtsRuntime.close();
+        super.onDestroy();
+    }
+
     @Override protected void onStop() {
         stopped = true;
         KhmerR8Runtime.stop();
-        KhmerNeuralTtsRuntime.close();
     }
 }
