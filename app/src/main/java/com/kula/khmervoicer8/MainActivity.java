@@ -28,6 +28,7 @@ import java.net.URL;
 public class MainActivity extends Activity {
     private static final String VOICE_URL = "https://dl.google.com/edgedl/android/tts/v15/km-kh-x-khm-r8.zvoice";
     private TextView status;
+    private TextView runtimeStatus;
     private EditText googleText;
     private GoogleTtsBridge googleTtsBridge;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -127,6 +128,19 @@ public class MainActivity extends Activity {
         status.setText("ស្ថានភាព៖ រង់ចាំការសាកល្បង");
         content.addView(status);
 
+        TextView runtimeTitle = new TextView(this);
+        runtimeTitle.setText("\nស្ថានភាពម៉ាស៊ីន Khmer R8 ដើម");
+        runtimeTitle.setTextSize(19);
+        content.addView(runtimeTitle);
+        runtimeStatus = new TextView(this);
+        runtimeStatus.setTextSize(15);
+        runtimeStatus.setText("កំពុងពិនិត្យកញ្ចប់សំឡេង និង Native Runtime...");
+        content.addView(runtimeStatus);
+        Button refreshRuntime = new Button(this);
+        refreshRuntime.setText("ធ្វើបច្ចុប្បន្នភាពស្ថានភាព Khmer R8");
+        refreshRuntime.setOnClickListener(v -> refreshRuntimeStatus());
+        content.addView(refreshRuntime);
+
         googleTtsBridge = new GoogleTtsBridge(this);
         TextView googleTitle = new TextView(this);
         googleTitle.setText("\nសាកល្បង Google TTS របស់ទូរស័ព្ទ (ដាច់ដោយឡែកពី KHM R8)");
@@ -148,6 +162,29 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll);
         setContentView(root);
+        refreshRuntimeStatus();
+    }
+
+    private void refreshRuntimeStatus() {
+        if (runtimeStatus == null) return;
+        runtimeStatus.setText("កំពុងពិនិត្យ...");
+        new Thread(() -> {
+            KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(getFilesDir());
+            StringBuilder report = new StringBuilder();
+            report.append(runtime.modelPresent
+                    ? "✓ កញ្ចប់ទិន្នន័យ KHM R8៖ បានដំឡើង និងផ្ទៀងផ្ទាត់\n"
+                    : "✗ កញ្ចប់ទិន្នន័យ KHM R8៖ មិនទាន់មាន ឬមិនពេញលេញ\n");
+            report.append(runtime.nativeLoaded
+                    ? "✓ Native Library៖ បានផ្ទុក\n"
+                    : "✗ Native Library៖ មិនអាចផ្ទុកបាន\n");
+            report.append(runtime.ready
+                    ? "✓ Native Runtime៖ រាយការណ៍ថារួចរាល់ (ត្រូវសាកល្បងសំឡេងជាក់ស្ដែង)\n"
+                    : "✗ ម៉ាស៊ីនសំយោគ KHM R8៖ មិនទាន់រួចរាល់\n");
+            report.append("ព័ត៌មាន៖ ").append(runtime.detail);
+            main.post(() -> {
+                if (runtimeStatus != null) runtimeStatus.setText(report.toString());
+            });
+        }, "khm-r8-status").start();
     }
 
     private void registerDownloadReceiver() {
@@ -284,6 +321,7 @@ public class MainActivity extends Activity {
                     processingDownload = false;
                     show("ទាញយក និងនាំចូលបានជោគជ័យ។ Files: " + files
                         + " | " + installedSize + " bytes។");
+                    refreshRuntimeStatus();
                     if (downloaded.exists()) downloaded.delete();
                 });
             } catch (Exception e) {
@@ -349,6 +387,7 @@ public class MainActivity extends Activity {
             if (bytes < 1024) throw new IllegalArgumentException("Selected file is empty or too small");
             int files = VoicePackageInstaller.install(temp, getFilesDir());
             show("នាំចូល Khmer R8 បានជោគជ័យ។ Files: " + files + " | " + bytes + " bytes។");
+            refreshRuntimeStatus();
         } catch (Exception e) {
             show("នាំចូលមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()
                 + "។ ត្រូវជ្រើស ZIP ដែលមាន km-kh-x-khm_8/voice_metadata។");
