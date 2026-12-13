@@ -43,23 +43,23 @@ class InspectorTests(unittest.TestCase):
         self.assertEqual(result["prefix_hex"], raw[:96].hex())
         self.assertTrue(result["known_markers"]["phonetic_arts3_at_offset_0"])
         self.assertTrue(result["known_markers"]["flint_hmm_voice_marker_present"])
-        self.assertIn("not decoded", result["warning"])
+        self.assertIn("undecoded", result["warning"])
 
     def test_flint_header_parses_declared_fields_without_decoding_payload(self):
         header = (
-            b"PHONETIC-ARTS3\\r\\n"
-            b"<FLINT-HMM-VOICE>\\n"
-            b"<COMPRESSION>\\n2\\n</COMPRESSION>\\n"
-            b"<CHECKSUM>\\n1234\\n</CHECKSUM>\\n"
-            b"<DSP>\\n"
-            b"<VOICE-TYPE>\\n5\\n</VOICE-TYPE>\\n"
-            b"<SAMPLE-RATE>\\n22050\\n</SAMPLE-RATE>\\n"
-            b"<FRAME-PERIOD>\\n109\\n</FRAME-PERIOD>\\n"
-            b"<FREQ-WARPING>\\n0.460\\n</FREQ-WARPING>\\n"
-            b"<MGC-GAMMA-STAGE>\\n0\\n</MGC-GAMMA-STAGE>\\n"
-            b"</DSP>\\n"
+            b"PHONETIC-ARTS3\r\n"
+            b"<FLINT-HMM-VOICE>\n"
+            b"<COMPRESSION>\n2\n</COMPRESSION>\n"
+            b"<CHECKSUM>\n1234\n</CHECKSUM>\n"
+            b"<DSP>\n"
+            b"<VOICE-TYPE>\n5\n</VOICE-TYPE>\n"
+            b"<SAMPLE-RATE>\n22050\n</SAMPLE-RATE>\n"
+            b"<FRAME-PERIOD>\n109\n</FRAME-PERIOD>\n"
+            b"<FREQ-WARPING>\n0.460\n</FREQ-WARPING>\n"
+            b"<MGC-GAMMA-STAGE>\n0\n</MGC-GAMMA-STAGE>\n"
+            b"</DSP>\n"
         )
-        result = inspector.parse_flint_voice_header(header + b"\\x01\\x02payload")
+        result = inspector.parse_flint_voice_header(header + b"\x01\x02payload")
         self.assertEqual(result["compression_declared"], 2)
         self.assertEqual(result["sample_rate_hz"], 22050)
         self.assertEqual(result["frame_period"], 109)
