@@ -117,7 +117,7 @@ bool ValidateR8Assets(const std::string& root) {
     }
 
     std::string problem;
-    const std::string far_magic("\x5c\xf3\xb2\x7e", 4);
+    const std::string far_magic("\x5d\xf3\xb2\x7e", 4);
     const std::string g2p_magic("\xd6\xfd\xb2\x7e", 4);
     const std::string blex_header = "PHONETIC_ARTS lexicon\nFormat 05\n";
     // Keep these checks aligned with the required[] resource order above:
