@@ -1,11 +1,9 @@
 package com.kula.khmervoicer8;
 
-import android.util.Log;
 
 import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
-import ai.onnxruntime.OrtException;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
