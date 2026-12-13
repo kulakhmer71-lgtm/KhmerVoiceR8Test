@@ -108,6 +108,23 @@ def extract_pipeline_streams(pipeline: str) -> list[str]:
     return re.findall(r'classname:\s*"([^"]+)"', stream_section)
 
 
+def probe_voice_container(data: bytes, limit: int = 96) -> dict:
+    """Return raw, non-interpreted bytes for format research; infer no fields."""
+    prefix = data[:limit]
+    printable = "".join(chr(byte) if 32 <= byte < 127 else "." for byte in prefix)
+    return {
+        "total_bytes": len(data),
+        "prefix_bytes_reported": len(prefix),
+        "prefix_hex": prefix.hex(),
+        "prefix_ascii_preview": printable,
+        "known_markers": {
+            "phonetic_arts3_at_offset_0": data.startswith(VOICE_HEADER),
+            "flint_hmm_voice_marker_present": b"<FLINT-HMM-VOICE>" in data[:limit],
+        },
+        "warning": "Raw evidence only; offsets and numeric fields are not decoded.",
+    }
+
+
 def inspect(path: str) -> dict:
     report = {
         "archive": path,
@@ -176,6 +193,7 @@ def inspect(path: str) -> dict:
             g2p = archive.read(files["hmm/g2p_m3_syls0_stress0_km-KH.fst"])
             blex = archive.read(files["hmm/compressed_lexicon_km_kh.blex"])
             check("acoustic_voice_header", voice.startswith(VOICE_HEADER), f"header={voice[:len(VOICE_HEADER)]!r}; bytes={len(voice)}")
+            report["acoustic_voice_probe"] = probe_voice_container(voice)
             check("g2p_serialized_type", G2P_TYPE in g2p[:128], f"custom type marker present; bytes={len(g2p)}")
             check("blex_header", blex.startswith(BLEX_HEADER), f"Format 05 header; bytes={len(blex)}")
 
