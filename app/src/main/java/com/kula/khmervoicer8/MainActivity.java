@@ -550,7 +550,6 @@ public class MainActivity extends Activity {
         }
         if (googleTtsBridge != null) googleTtsBridge.shutdown();
         if (neuralTrack != null) { neuralTrack.release(); neuralTrack = null; }
-        KhmerNeuralTtsRuntime.close();
         super.onDestroy();
     }
 }
