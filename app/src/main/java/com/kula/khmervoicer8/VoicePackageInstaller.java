@@ -251,7 +251,7 @@ final class VoicePackageInstaller {
         requirePrefix(new File(voice, "hmm/g2p_m3_syls0_stress0_km-KH.fst"),
                 new byte[] {(byte) 0xd6, (byte) 0xfd, (byte) 0xb2, 0x7e}, "G2P FST");
         requirePrefix(new File(voice, "hmm/compressed_lexicon_km_kh.blex"),
-                "PHONETIC_ARTS lexicon\\nFormat 05\\n".getBytes(
+                "PHONETIC_ARTS lexicon\nFormat 05\n".getBytes(
                         java.nio.charset.StandardCharsets.US_ASCII), "BLEX lexicon");
         byte[] farMagic = new byte[] {0x5c, (byte) 0xf3, (byte) 0xb2, 0x7e};
         requirePrefix(new File(voice, "hmm/rewrite_android.far"), farMagic, "rewrite FAR");
