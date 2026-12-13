@@ -53,7 +53,7 @@ public class VoicePackageInstallerTest {
 
         int extracted = VoicePackageInstaller.install(archive, appFiles);
 
-        assertEquals(17, extracted);
+        assertEquals(18, extracted);
         File installed = new File(appFiles, "voice/" + ROOT);
         assertTrue(new File(installed, "voice_metadata").isFile());
         assertTrue(new File(installed, "hmm/pipeline").isFile());
@@ -110,6 +110,7 @@ public class VoicePackageInstallerTest {
             ROOT + "voice_metadata",
             ROOT + "hmm/",
             ROOT + "hmm/voice_metadata",
+            ROOT + "hmm/project_hq",
             ROOT + "hmm/pipeline",
             ROOT + "hmm/phonology.pb",
             ROOT + "hmm/phonology.cfg",
