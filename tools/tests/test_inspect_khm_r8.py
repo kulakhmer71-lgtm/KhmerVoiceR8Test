@@ -72,7 +72,7 @@ class InspectorTests(unittest.TestCase):
         self.assertEqual(payload_audit["unique_byte_values"], len(set(b"\x01\x02payload")))
         self.assertEqual(payload_audit["first_64_bytes_hex"], b"\x01\x02payload".hex())
         self.assertEqual(len(payload_audit["sha256"]), 64)
-        self.assertIn("not inferred", payload_audit["note"])
+        self.assertIn("no compression or HMM field layout is inferred", payload_audit["note"])
 
     def test_pipeline_excludes_resource_classnames(self):
         pipeline = (
