@@ -53,7 +53,9 @@ final class VoicePackageInstaller {
                 String pathName = entry.isDirectory() && name.endsWith("/")
                         ? name.substring(0, name.length() - 1) : name;
                 String[] segments = pathName.split("/", -1);
-                if (segments.length < 2 || !VOICE_FOLDER.equals(segments[0])) {
+                boolean rootDirectoryEntry = entry.isDirectory() && segments.length == 1;
+                if ((!rootDirectoryEntry && segments.length < 2)
+                        || !VOICE_FOLDER.equals(segments[0])) {
                     throw new SecurityException("Unexpected voice archive root");
                 }
                 for (String segment : segments) {
