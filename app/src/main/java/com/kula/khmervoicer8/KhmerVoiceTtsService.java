@@ -59,6 +59,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                     new File(getFilesDir(), "voice/km-kh-x-khm_8"));
             if (stopped || pcm == null || pcm.length == 0) {
                 callback.error();
+                callback.done();
                 return;
             }
             int start = callback.start(SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1);
