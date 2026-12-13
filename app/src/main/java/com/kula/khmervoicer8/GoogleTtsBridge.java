@@ -126,7 +126,12 @@ final class GoogleTtsBridge {
         }
 
         if (bestOffline == null) {
-            String names = khmerVoices.isEmpty() ? "គ្មាន voice ក្នុងបញ្ជី" : String.join(", ", khmerVoices);
+            StringBuilder namesBuilder = new StringBuilder();
+            for (String voiceName : khmerVoices) {
+                if (namesBuilder.length() > 0) namesBuilder.append(", ");
+                namesBuilder.append(voiceName);
+            }
+            String names = namesBuilder.length() == 0 ? "គ្មាន voice ក្នុងបញ្ជី" : namesBuilder.toString();
             listener.onStatus("រកឃើញ Google TTS ប៉ុន្តែមិនមាន Khmer voice offline ទេ។ Voices: " + names);
             return;
         }
