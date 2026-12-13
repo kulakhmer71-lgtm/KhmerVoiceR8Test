@@ -34,6 +34,12 @@ jobs:
       - name: Test Khmer R8 archive inspector
         run: python3 -m unittest discover -s tools/tests -v
 
+      - name: Install ONNX Runtime for real Khmer speech smoke test
+        run: python3 -m pip install --user numpy onnxruntime
+
+      - name: Generate and validate real Khmer speech waveform
+        run: python3 tools/test_khmer_vits_onnx.py --output build/khmer-vits-smoke.wav
+
       - name: Run Android lint, unit tests and build debug APK
         run: gradle --no-daemon lintDebug testDebugUnitTest assembleDebug
 
