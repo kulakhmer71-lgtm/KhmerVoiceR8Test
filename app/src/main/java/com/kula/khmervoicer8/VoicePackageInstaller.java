@@ -6,6 +6,8 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * Installs the Google KHM R8 .zvoice into app-private storage.
@@ -30,6 +32,7 @@ final class VoicePackageInstaller {
 
         int extracted = 0;
         int entries = 0;
+        Set<String> seenPaths = new HashSet<>();
         long totalBytes = 0;
         byte[] buffer = new byte[8192];
         String root = stagingRoot.getCanonicalPath() + File.separator;
@@ -45,11 +48,31 @@ final class VoicePackageInstaller {
                     throw new SecurityException("Invalid archive path");
                 }
 
-                File target = new File(stagingRoot, name);
+                // A voice archive must contain only the one expected model directory.
+                // Reject traversal segments, alternate roots, and duplicate ZIP entries.
+                String pathName = entry.isDirectory() && name.endsWith("/")
+                        ? name.substring(0, name.length() - 1) : name;
+                String[] segments = pathName.split("/", -1);
+                if (segments.length < 2 || !VOICE_FOLDER.equals(segments[0])) {
+                    throw new SecurityException("Unexpected voice archive root");
+                }
+                for (String segment : segments) {
+                    if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
+                        throw new SecurityException("Invalid archive path segment");
+                    }
+                }
+                if (!seenPaths.add(pathName)) {
+                    throw new SecurityException("Duplicate archive entry: " + pathName);
+                }
+
+                File target = new File(stagingRoot, pathName);
                 String canonical = target.getCanonicalPath();
                 if (!canonical.startsWith(root)) throw new SecurityException("Unsafe archive path");
 
                 if (entry.isDirectory()) {
+                    if (target.exists() && !target.isDirectory()) {
+                        throw new SecurityException("Archive path collides with a file");
+                    }
                     if (!target.exists() && !target.mkdirs()) {
                         throw new IllegalStateException("Cannot create voice directory");
                     }
@@ -57,6 +80,12 @@ final class VoicePackageInstaller {
                     File parent = target.getParentFile();
                     if (parent != null && !parent.exists() && !parent.mkdirs()) {
                         throw new IllegalStateException("Cannot create voice subdirectory");
+                    }
+                    if (parent != null && !parent.isDirectory()) {
+                        throw new SecurityException("Archive parent is not a directory");
+                    }
+                    if (target.exists()) {
+                        throw new SecurityException("Archive file path already exists");
                     }
                     try (FileOutputStream output = new FileOutputStream(target)) {
                         int count;
@@ -176,19 +205,34 @@ final class VoicePackageInstaller {
         }
         if (!hmm.isDirectory()) throw new IllegalArgumentException("KHM R8 HMM folder missing");
 
-        File[] files = hmm.listFiles();
-        if (files == null || files.length < 10) {
-            throw new IllegalArgumentException("KHM R8 HMM resources incomplete");
-        }
-        boolean pipeline = false;
-        for (File file : files) {
-            if (file.isFile() && file.length() > 0
-                    && file.getName().toLowerCase(java.util.Locale.ROOT).contains("pipeline")) {
-                pipeline = true;
-                break;
+        // Validate the complete resource set required by the native R8 bootstrap.
+        // Merely finding metadata and a pipeline file is not enough to accept a usable package.
+        String[] required = {
+            "voice_metadata",
+            "hmm/voice_metadata",
+            "hmm/pipeline",
+            "hmm/phonology.pb",
+            "hmm/phonology.cfg",
+            "hmm/engine_config_km_kh.pb",
+            "hmm/phoneme_hmm.params",
+            "hmm/compile_hmm_phoneme.cfg",
+            "hmm/engine_hmm_22050_vocaine-embedded_mcep.cfg",
+            "hmm/greco_hmm_voice_km_kh_khm_android_22050_phoneme_mcep_swop_ap_msd_bin_8bit.voice",
+            "hmm/g2p_m3_syls0_stress0_km-KH.fst",
+            "hmm/compressed_lexicon_km_kh.blex",
+            "hmm/rewrite_android.far",
+            "hmm/tokenize_and_classify_android.far",
+            "hmm/verbalize_android.far",
+            "hmm/km_verbalize_spec.pb",
+            "hmm/textnorm_params.pb"
+        };
+        for (String relativePath : required) {
+            File resource = new File(voice, relativePath);
+            if (!resource.isFile() || resource.length() <= 0) {
+                throw new IllegalArgumentException("KHM R8 resource missing or empty: "
+                        + relativePath);
             }
         }
-        if (!pipeline) throw new IllegalArgumentException("KHM R8 pipeline resource missing");
     }
 
     private static void deleteRecursively(File file) {
