@@ -32,10 +32,11 @@ final class VoicePackageInstaller {
 
         int extracted = 0;
         int entries = 0;
+        int rootMode = 0; // 1 = wrapped km-kh-x-khm_8/, 2 = model files at ZIP root.
         Set<String> seenPaths = new HashSet<>();
         long totalBytes = 0;
         byte[] buffer = new byte[8192];
-        String root = stagingRoot.getCanonicalPath() + File.separator;
+        String root = stagingVoice.getCanonicalPath() + File.separator;
 
         try (InputStream input = new FileInputStream(archive);
              ZipInputStream zip = new ZipInputStream(input)) {
@@ -44,30 +45,52 @@ final class VoicePackageInstaller {
                 if (++entries > MAX_ENTRIES) throw new IllegalArgumentException("Too many archive entries");
                 String name = entry.getName();
                 if (name == null || name.isEmpty() || name.startsWith("/")
-                        || name.indexOf('\\') >= 0) {
+                        || name.indexOf('\\\\') >= 0) {
                     throw new SecurityException("Invalid archive path");
                 }
 
-                // A voice archive must contain only the one expected model directory.
-                // Reject traversal segments, alternate roots, and duplicate ZIP entries.
+                // Google .zvoice archives may store the model directly at ZIP root,
+                // while exported khm.zip packages may wrap it in km-kh-x-khm_8/.
+                // Normalize either exact layout into the same private model folder.
                 String pathName = entry.isDirectory() && name.endsWith("/")
                         ? name.substring(0, name.length() - 1) : name;
                 String[] segments = pathName.split("/", -1);
-                boolean rootDirectoryEntry = entry.isDirectory() && segments.length == 1;
-                if ((!rootDirectoryEntry && segments.length < 2)
-                        || !VOICE_FOLDER.equals(segments[0])) {
-                    throw new SecurityException("Unexpected voice archive root");
-                }
                 for (String segment : segments) {
                     if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
                         throw new SecurityException("Invalid archive path segment");
                     }
                 }
-                if (!seenPaths.add(pathName)) {
-                    throw new SecurityException("Duplicate archive entry: " + pathName);
+                boolean wrapped = VOICE_FOLDER.equals(segments[0]);
+                boolean directModel = "voice_metadata".equals(segments[0])
+                        || "hmm".equals(segments[0]);
+                int detectedMode = wrapped ? 1 : (directModel ? 2 : 0);
+                if (detectedMode == 0 || (rootMode != 0 && rootMode != detectedMode)) {
+                    throw new SecurityException("Unexpected voice archive root");
+                }
+                rootMode = detectedMode;
+
+                if (wrapped && segments.length == 1) {
+                    if (!entry.isDirectory()) {
+                        throw new SecurityException("Voice archive root must be a directory");
+                    }
+                    zip.closeEntry();
+                    continue;
+                }
+                int relativeStart = wrapped ? 1 : 0;
+                if (segments.length <= relativeStart) {
+                    throw new SecurityException("Invalid voice archive path");
+                }
+                StringBuilder relative = new StringBuilder();
+                for (int i = relativeStart; i < segments.length; i++) {
+                    if (relative.length() > 0) relative.append(File.separator);
+                    relative.append(segments[i]);
+                }
+                String relativePath = relative.toString();
+                if (!seenPaths.add(relativePath)) {
+                    throw new SecurityException("Duplicate archive entry: " + relativePath);
                 }
 
-                File target = new File(stagingRoot, pathName);
+                File target = new File(stagingVoice, relativePath);
                 String canonical = target.getCanonicalPath();
                 if (!canonical.startsWith(root)) throw new SecurityException("Unsafe archive path");
 
@@ -105,7 +128,8 @@ final class VoicePackageInstaller {
                 zip.closeEntry();
             }
 
-            File model = new File(stagingRoot, VOICE_FOLDER);
+            if (rootMode == 0) throw new SecurityException("Empty voice archive");
+            File model = stagingVoice;
             validateModel(model);
 
             File liveRoot = new File(appFilesDir, "voice");
