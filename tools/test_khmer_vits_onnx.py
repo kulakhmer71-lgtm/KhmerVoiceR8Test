@@ -11,7 +11,7 @@ import numpy as np
 import onnxruntime as ort
 
 MODEL_URL = (
-    "https://huggingface.co/sengtha/khmer-tts-female-v2/resolve/main/"
+    "https://iany.app/models/sengtha/khmer-tts-female-v2/resolve/main/"
     "khmer_tts_v3.onnx"
 )
 META_URL = (
