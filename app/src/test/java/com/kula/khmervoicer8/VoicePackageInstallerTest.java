@@ -86,6 +86,19 @@ public class VoicePackageInstallerTest {
     }
 
     @Test
+    public void rejectsPackageWithInvalidBlexSignature() throws Exception {
+        File archive = createArchive("bad-blex.zip", completeEntries(), true);
+        File appFiles = temporary.newFolder("bad-blex-app-files");
+        try {
+            VoicePackageInstaller.install(archive, appFiles);
+            fail("Invalid BLEX signature should be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("BLEX"));
+        }
+        assertFalse(new File(appFiles, "voice").exists());
+    }
+
+    @Test
     public void rejectsIncompletePackageWithoutReplacingExistingVoice() throws Exception {
         File appFiles = temporary.newFolder("rollback-app-files");
         File valid = createArchive("valid-for-rollback.zip", completeEntries());
@@ -130,6 +143,11 @@ public class VoicePackageInstallerTest {
     }
 
     private File createArchive(String name, String[] entries) throws Exception {
+        return createArchive(name, entries, false);
+    }
+
+    private File createArchive(String name, String[] entries, boolean corruptBlex)
+            throws Exception {
         File archive = new File(temporary.getRoot(), name);
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(archive))) {
             for (String entryName : entries) {
@@ -142,6 +160,15 @@ public class VoicePackageInstallerTest {
                         byte[] padding = new byte[2048];
                         new Random(7).nextBytes(padding);
                         zip.write(padding);
+                    } else if (entryName.endsWith(".voice")) {
+                        zip.write("PHONETIC-ARTS3".getBytes(StandardCharsets.US_ASCII));
+                    } else if (entryName.endsWith(".fst")) {
+                        zip.write(new byte[] {(byte) 0xd6, (byte) 0xfd, (byte) 0xb2, 0x7e});
+                    } else if (entryName.endsWith(".blex")) {
+                        zip.write((corruptBlex ? "INVALID" : "PHONETIC_ARTS lexicon\nFormat 05\n")
+                                .getBytes(StandardCharsets.US_ASCII));
+                    } else if (entryName.endsWith(".far")) {
+                        zip.write(new byte[] {0x5c, (byte) 0xf3, (byte) 0xb2, 0x7e});
                     } else {
                         zip.write("resource".getBytes(StandardCharsets.UTF_8));
                     }
