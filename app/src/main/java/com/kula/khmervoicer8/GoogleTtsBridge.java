@@ -99,7 +99,7 @@ final class GoogleTtsBridge {
         }
 
         List<String> khmerVoices = new ArrayList<>();
-        Voice bestOffline = null;
+        Voice exactR8Voice = null;
         Set<Voice> voices = google.getVoices();
         if (voices != null) {
             for (Voice voice : voices) {
@@ -112,30 +112,31 @@ final class GoogleTtsBridge {
                 String name = voice.getName() == null ? "" : voice.getName();
                 khmerVoices.add(name + (voice.isNetworkConnectionRequired()
                         ? " (network)" : " (offline)"));
-                if (voice.isNetworkConnectionRequired()) continue;
 
-                boolean exactKhm = name.equalsIgnoreCase("km-kh-x-khm-local")
+                // Only accept the known Google Khmer R8 voice identifiers.
+                // A generic km-KH voice is not proof that the original R8 model is in use.
+                boolean exactR8 = name.equalsIgnoreCase("km-kh-x-khm-local")
                         || name.equalsIgnoreCase("km-kh-x-khm");
-                boolean likelyKhm = name.toLowerCase(Locale.ROOT).contains("khm");
-                if (bestOffline == null || exactKhm
-                        || (likelyKhm && !bestOffline.getName().toLowerCase(Locale.ROOT).contains("khm"))) {
-                    bestOffline = voice;
-                    if (exactKhm) break;
+                if (exactR8 && !voice.isNetworkConnectionRequired()) {
+                    exactR8Voice = voice;
+                    break;
                 }
             }
         }
 
-        if (bestOffline == null) {
+        if (exactR8Voice == null) {
             StringBuilder namesBuilder = new StringBuilder();
             for (String voiceName : khmerVoices) {
                 if (namesBuilder.length() > 0) namesBuilder.append(", ");
                 namesBuilder.append(voiceName);
             }
-            String names = namesBuilder.length() == 0 ? "គ្មាន voice ក្នុងបញ្ជី" : namesBuilder.toString();
-            listener.onStatus("រកឃើញ Google TTS ប៉ុន្តែមិនមាន Khmer voice offline ទេ។ Voices: " + names);
+            String names = namesBuilder.length() == 0 ? "គ្មាន Khmer voice ក្នុងបញ្ជី" : namesBuilder.toString();
+            listener.onStatus("មិនទាន់រកឃើញ Google Khmer R8 offline voice ដែលមាន ID km-kh-x-khm។ "
+                    + "កម្មវិធីមិនប្រើសំឡេង Khmer ផ្សេងជំនួសទេ។ Voices ដែលឃើញ៖ " + names);
             return;
         }
 
+        Voice bestOffline = exactR8Voice;
         int voiceResult = google.setVoice(bestOffline);
         if (voiceResult != TextToSpeech.SUCCESS) {
             listener.onStatus("រកឃើញ Khmer voice ប៉ុន្តែជ្រើសរើសមិនបាន។ Voice: "
