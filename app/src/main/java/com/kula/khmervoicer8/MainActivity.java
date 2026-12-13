@@ -310,8 +310,8 @@ public class MainActivity extends Activity {
             return;
         }
         if (!runtime.ready) {
-            show("រកឃើញ Native Library ប៉ុន្តែវាមិនទាន់បញ្ជាក់ថាគាំទ្រ KHM R8 ទេ៖ "
-                    + runtime.detail);
+            show("បានរកឃើញទិន្នន័យ KHM R8 និង Native Library ប៉ុន្តែម៉ាស៊ីនបង្កើតសំឡេង R8 មិនទាន់មាន។ "
+                    + "ស្ថានភាពលម្អិត៖ " + runtime.detail);
             return;
         }
 
