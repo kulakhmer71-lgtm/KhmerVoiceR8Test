@@ -38,7 +38,7 @@ class InspectorTests(unittest.TestCase):
 
     def test_voice_container_probe_reports_raw_bytes_only(self):
         raw = b"PHONETIC-ARTS3<FLINT-HMM-VOICE>" + bytes([0, 1, 255])
-        result = inspector.probe_voice_container(raw, limit=16)
+        result = inspector.probe_voice_container(raw, limit=96)
         self.assertEqual(result["total_bytes"], len(raw))
         self.assertEqual(result["prefix_hex"], raw[:16].hex())
         self.assertTrue(result["known_markers"]["phonetic_arts3_at_offset_0"])
