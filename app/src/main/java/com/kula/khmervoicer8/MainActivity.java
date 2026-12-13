@@ -56,7 +56,6 @@ public class MainActivity extends Activity {
                 if (state == DownloadManager.STATUS_SUCCESSFUL || state == DownloadManager.STATUS_FAILED) {
                     processingDownload = true;
                     finishVoiceDownload(activeDownloadId);
-                    processingDownload = false;
                     return;
                 }
                 if (state == DownloadManager.STATUS_PAUSED) {
@@ -81,7 +80,6 @@ public class MainActivity extends Activity {
             if (id != activeDownloadId || processingDownload) return;
             processingDownload = true;
             finishVoiceDownload(id);
-            processingDownload = false;
         }
     };
 
@@ -219,10 +217,14 @@ public class MainActivity extends Activity {
     }
 
     private void finishVoiceDownload(long id) {
+        // Stop polling while the completed archive is copied and validated in the background.
         main.removeCallbacks(downloadPoll);
-        DownloadManager.Query query = new DownloadManager.Query().setFilterById(id);
-        try (Cursor cursor = downloadManager.query(query)) {
-            if (cursor == null || !cursor.moveToFirst()) throw new IllegalStateException("Download record not found");
+        final String localUri;
+        try (Cursor cursor = downloadManager.query(
+                new DownloadManager.Query().setFilterById(id))) {
+            if (cursor == null || !cursor.moveToFirst()) {
+                throw new IllegalStateException("Download record not found");
+            }
             int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
             int reasonCol = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
             int localCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
@@ -230,42 +232,70 @@ public class MainActivity extends Activity {
             if (statusValue != DownloadManager.STATUS_SUCCESSFUL) {
                 int reason = cursor.getInt(reasonCol);
                 activeDownloadId = -1L;
+                processingDownload = false;
                 show("Android Download Manager បរាជ័យ។ Error code: " + reason
                     + "។ សូមសាកម្ដងទៀត ឬនាំចូល khm.zip ពីទូរស័ព្ទ។");
                 return;
             }
-            String localUri = cursor.getString(localCol);
-            if (localUri == null) throw new IllegalStateException("Download Manager returned no local URI");
-
-            // DownloadManager may expose a content:// URI on modern Android.
-            // Never convert that URI path into a raw File path; stream it via ContentResolver.
-            Uri downloadedUri = Uri.parse(localUri);
-            File downloaded = new File(getCacheDir(), "downloaded-khm-r8.zvoice");
-            long size = 0L;
-            try (InputStream in = getContentResolver().openInputStream(downloadedUri);
-                 FileOutputStream out = new FileOutputStream(downloaded)) {
-                if (in == null) throw new IllegalStateException("Cannot open Download Manager result URI");
-                byte[] buffer = new byte[16384];
-                int count;
-                while ((count = in.read(buffer)) != -1) {
-                    size += count;
-                    if (size > 64L * 1024L * 1024L) {
-                        throw new IllegalArgumentException("Downloaded voice archive exceeds size limit");
-                    }
-                    out.write(buffer, 0, count);
-                }
-                out.getFD().sync();
+            localUri = cursor.getString(localCol);
+            if (localUri == null) {
+                throw new IllegalStateException("Download Manager returned no local URI");
             }
-            if (size < 1024L) throw new IllegalStateException("Downloaded voice file is empty or too small");
-
-            int files = VoicePackageInstaller.install(downloaded, getFilesDir());
-            activeDownloadId = -1L;
-            show("ទាញយក និងនាំចូលបានជោគជ័យ។ Files: " + files + " | " + size + " bytes។");
-            if (downloaded.exists()) downloaded.delete();
         } catch (Exception e) {
             activeDownloadId = -1L;
-            show("ទាញយកបាន ប៉ុន្តែនាំចូលមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage());
+            processingDownload = false;
+            show("មិនអាចអានលទ្ធផលទាញយក៖ " + e.getClass().getSimpleName()
+                + " - " + e.getMessage());
+            return;
         }
+
+        show("ទាញយកចប់ហើយ។ កំពុងពិនិត្យ និងនាំចូល Khmer R8...");
+        new Thread(() -> {
+            File downloaded = new File(getCacheDir(), "downloaded-khm-r8.zvoice");
+            try {
+                // DownloadManager may expose a content:// URI on modern Android.
+                // Stream it via ContentResolver instead of treating its path as a File.
+                Uri downloadedUri = Uri.parse(localUri);
+                long size = 0L;
+                try (InputStream in = getContentResolver().openInputStream(downloadedUri);
+                     FileOutputStream out = new FileOutputStream(downloaded)) {
+                    if (in == null) {
+                        throw new IllegalStateException("Cannot open Download Manager result URI");
+                    }
+                    byte[] buffer = new byte[16384];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) {
+                        size += count;
+                        if (size > 64L * 1024L * 1024L) {
+                            throw new IllegalArgumentException("Downloaded voice archive exceeds size limit");
+                        }
+                        out.write(buffer, 0, count);
+                    }
+                    out.getFD().sync();
+                }
+                if (size < 1024L) {
+                    throw new IllegalStateException("Downloaded voice file is empty or too small");
+                }
+
+                int files = VoicePackageInstaller.install(downloaded, getFilesDir());
+                final long installedSize = size;
+                main.post(() -> {
+                    activeDownloadId = -1L;
+                    processingDownload = false;
+                    show("ទាញយក និងនាំចូលបានជោគជ័យ។ Files: " + files
+                        + " | " + installedSize + " bytes។");
+                    if (downloaded.exists()) downloaded.delete();
+                });
+            } catch (Exception e) {
+                final String error = e.getClass().getSimpleName() + " - " + e.getMessage();
+                main.post(() -> {
+                    activeDownloadId = -1L;
+                    processingDownload = false;
+                    show("ទាញយកបាន ប៉ុន្តែនាំចូលមិនបាន៖ " + error);
+                    if (downloaded.exists()) downloaded.delete();
+                });
+            }
+        }, "khmer-r8-import").start();
     }
 
     private void testKhmerVoice() {
