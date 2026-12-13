@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipEntry;
+import java.util.Random;
 import java.util.zip.ZipOutputStream;
 
 import org.junit.Rule;
@@ -72,7 +73,7 @@ public class VoicePackageInstallerTest {
         assertTrue(installedMetadata.isFile());
 
         File malicious = createArchive("malicious.zip",
-                new String[] { ROOT, ROOT + "../escape.txt" });
+                new String[] { ROOT, ROOT + "padding.bin", ROOT + "../escape.txt" });
         try {
             VoicePackageInstaller.install(malicious, appFiles);
             fail("Path traversal archive should be rejected");
@@ -136,6 +137,10 @@ public class VoicePackageInstallerTest {
                     if (entryName.equals(ROOT + "voice_metadata")
                             || entryName.equals(ROOT + "hmm/voice_metadata")) {
                         zip.write(validMetadata());
+                    } else if (entryName.endsWith("padding.bin")) {
+                        byte[] padding = new byte[2048];
+                        new Random(7).nextBytes(padding);
+                        zip.write(padding);
                     } else {
                         zip.write("resource".getBytes(StandardCharsets.UTF_8));
                     }
