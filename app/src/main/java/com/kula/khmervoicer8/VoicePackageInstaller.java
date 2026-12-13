@@ -217,6 +217,7 @@ final class VoicePackageInstaller {
         String[] required = {
             "voice_metadata",
             "hmm/voice_metadata",
+            "hmm/project_hq",
             "hmm/pipeline",
             "hmm/phonology.pb",
             "hmm/phonology.cfg",
