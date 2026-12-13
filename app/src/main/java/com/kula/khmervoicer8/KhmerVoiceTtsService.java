@@ -50,6 +50,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         runtimeReady = KhmerR8Runtime.isAvailable(getFilesDir());
         if (!runtimeReady) {
             callback.error();
+            callback.done();
             return;
         }
         try {
@@ -63,9 +64,15 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
             int start = callback.start(SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1);
             if (start != TextToSpeech.SUCCESS) {
                 callback.error();
+                callback.done();
                 return;
             }
-            int maxChunk = callback.getMaxBufferSize();
+            if ((pcm.length & 1) != 0) {
+                callback.error();
+                callback.done();
+                return;
+            }
+            int maxChunk = callback.getMaxBufferSize() & ~1;
             if (maxChunk <= 0) {
                 callback.error();
                 callback.done();
@@ -87,6 +94,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
             callback.done();
         } catch (Throwable error) {
             callback.error();
+            callback.done();
         }
     }
 
