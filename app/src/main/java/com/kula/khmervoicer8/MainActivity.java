@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView runtimeStatus;
     private android.media.AudioTrack neuralTrack;
+    private EditText neuralText;
     private EditText googleText;
     private GoogleTtsBridge googleTtsBridge;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -154,6 +155,10 @@ public class MainActivity extends Activity {
         neuralNote.setText("ម៉ាស៊ីន Neural Khmer ដំណើរការក្នុងទូរស័ព្ទដោយមិនចាំបាច់អ៊ីនធឺណិត បន្ទាប់ពីទាញយកម៉ូដែលម្តងរួច។ វាជាសំឡេងស្ត្រី Khmer VITS ដាច់ដោយឡែកពី Google R8។");
         neuralNote.setTextSize(14);
         content.addView(neuralNote);
+        neuralText = new EditText(this);
+        neuralText.setText("សួស្តី ខ្ញុំស្រឡាញ់ភាសាខ្មែរ។");
+        neuralText.setHint("បញ្ចូលអត្ថបទខ្មែរដែលចង់ឱ្យម៉ាស៊ីនអាន");
+        content.addView(neuralText);
 
         googleTtsBridge = new GoogleTtsBridge(this);
         TextView googleTitle = new TextView(this);
@@ -196,7 +201,11 @@ public class MainActivity extends Activity {
             report.append(runtime.ready
                     ? "✓ Native Runtime៖ រាយការណ៍ថារួចរាល់ (ត្រូវសាកល្បងសំឡេងជាក់ស្ដែង)\n"
                     : "✗ ម៉ាស៊ីនសំយោគ KHM R8៖ មិនទាន់រួចរាល់\n");
-            report.append("ព័ត៌មាន៖ ").append(runtime.detail);
+            boolean neuralReady = KhmerNeuralTtsRuntime.isReady(getFilesDir());
+            report.append(neuralReady
+                    ? "\\n✓ Khmer Neural VITS៖ ម៉ូដែលបានដំឡើងរួចរាល់ (22050 Hz)"
+                    : "\\n✗ Khmer Neural VITS៖ មិនទាន់បានទាញយកម៉ូដែល");
+            report.append("\\nព័ត៌មាន R8៖ ").append(runtime.detail);
             main.post(() -> {
                 if (runtimeStatus != null) runtimeStatus.setText(report.toString());
             });
@@ -404,8 +413,8 @@ public class MainActivity extends Activity {
         show("កំពុងបង្កើតសំឡេងខ្មែរ...");
         new Thread(() -> {
             try {
-                byte[] pcm = KhmerNeuralTtsRuntime.synthesize(
-                        "សួស្តី ខ្ញុំស្រឡាញ់ភាសាខ្មែរ។", getFilesDir());
+                String text = neuralText.getText().toString();
+                byte[] pcm = KhmerNeuralTtsRuntime.synthesize(text, getFilesDir());
                 if (pcm == null || pcm.length < 2 || (pcm.length & 1) != 0) {
                     throw new IllegalStateException("ម៉ាស៊ីនមិនបានបង្កើត PCM16 ត្រឹមត្រូវ");
                 }
