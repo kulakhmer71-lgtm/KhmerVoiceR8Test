@@ -40,7 +40,7 @@ class InspectorTests(unittest.TestCase):
         raw = b"PHONETIC-ARTS3<FLINT-HMM-VOICE>" + bytes([0, 1, 255])
         result = inspector.probe_voice_container(raw, limit=96)
         self.assertEqual(result["total_bytes"], len(raw))
-        self.assertEqual(result["prefix_hex"], raw[:16].hex())
+        self.assertEqual(result["prefix_hex"], raw[:96].hex())
         self.assertTrue(result["known_markers"]["phonetic_arts3_at_offset_0"])
         self.assertTrue(result["known_markers"]["flint_hmm_voice_marker_present"])
         self.assertIn("not decoded", result["warning"])
