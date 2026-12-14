@@ -365,3 +365,25 @@ has not yet been proven.
 ## Source APK identity clarification (2026-12-14)
 
 The user identifies the supplied Google TTS source application by its app name as **សំឡេងខ្មែរ 6.35**. In this project, references to the supplied Google TTS APK refer to that user-provided **សំឡេងខ្មែរ 6.35** application. Do not relabel it as “Google TTS 6.5”; that was an incorrect shorthand. The technical inspection findings above remain tied to the actual APK bytes and their recorded SHA-256, not to an assumed product version.
+
+
+## Direct extraction audit: user-provided សំឡេងខ្មែរ 6,5 APK (2026-12-14)
+
+The exact Library file `សំឡេងខ្មែរ 6,5_mod(1).apk` was materialized and inspected directly in this session.
+
+- APK size: 21,560,203 bytes.
+- APK SHA-256: `1138d89de0b86b3260433b5cc64ba20ae5778c0fca7fa1970a76feaef3fcadbf`.
+- ZIP integrity: passed (607 entries).
+- Native payloads found:
+  - `lib/armeabi-v7a/libtts_android.so` — 6,391,064 bytes; SHA-256 `df65b0061fb15a2baf36fd52c8a984c58601a096d48ec6334a098f8578fec0c6`.
+  - `lib/armeabi-v7a/libtts_android_neon.so` — 6,530,376 bytes; SHA-256 `7b9a07edd7b90a7c3417544db3a0e534744a84d7b73fb9fbbd2e66e6499f6bdc`.
+- Both libraries are ELF32 / ARM (armeabi-v7a). This APK contains no arm64-v8a native library.
+- The primary library exports the six expected JNI functions on `com.google.speech.tts.engine.AbstractTtsController`: `jniConstruct`, `jniInit`, `jniDelete`, `jniSyncSetupBuffered`, `jniSyncReadBuffered`, and `jniSyncFinalizeBuffered`.
+- Native strings confirm the legacy HMM/PATTS/Vocaine code path, including `Patts1HybridSynthesizerStream`, `HmmVoiceResourceResourceBuilder`, and Vocaine vocoder initialization.
+- The original `khm(1).zip` was also materialized and rechecked: 20 entries; ZIP integrity passed; voice data is under `km-kh-x-khm_8/hmm/`.
+
+### Integration decision
+
+This confirms that the supplied 6,5 application contains the legacy HMM synthesis runtime we want to reuse. The native engine binary itself is only 32-bit ARM. Android can load a native library only into a process of the matching ABI; therefore it cannot be loaded directly into the current arm64-v8a app process. A compatible path requires either (1) a 32-bit app/process on a device that advertises `armeabi-v7a`, or (2) a genuine arm64 build/port of this legacy runtime from source. Copying the existing ELF32 file into `lib/arm64-v8a` or renaming it is invalid.
+
+The JNI buffered-session protocol is still not fully reconstructed: the concrete protobuf request/response message types and initialization argument semantics have not yet been verified. The project must not send guessed buffers to the native engine. Thus this audit confirms extraction and the JNI boundary, not a completed TTS integration or successful audio output.
