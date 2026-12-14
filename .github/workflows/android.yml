@@ -1,11 +1,10 @@
 name: Android Debug APK
-# KHM R8 native engine validation
+# Build the normal dual-ABI package and a separate 32-bit-only test package.
 on:
   push:
     branches: [ "main", "work/khm-r8-native-engine" ]
   workflow_dispatch:
 
-# Keep only the newest build for this branch; avoid stale overlapping Android builds.
 concurrency:
   group: android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -40,20 +39,36 @@ jobs:
       - name: Test Khmer R8 archive inspector
         run: python3 -m unittest discover -s tools/tests -v
 
-      - name: Run Android lint, unit tests and build debug APK
-        run: gradle --no-daemon lintDebug testDebugUnitTest assembleDebug
+      - name: Run Android lint and unit tests
+        run: gradle --no-daemon lintStandardDebug testStandardDebugUnitTest
 
-      - name: Verify packaged native ABIs
+      - name: Build normal dual-ABI APK and isolated ARM32 test APK
+        run: gradle --no-daemon assembleStandardDebug assembleLegacy32TestDebug
+
+      - name: Verify packaged ABIs and package separation
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
-          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
+          STANDARD="app/build/outputs/apk/standard/debug/app-standard-debug.apk"
+          LEGACY32="app/build/outputs/apk/legacy32Test/debug/app-legacy32Test-debug.apk"
+          test -s "$STANDARD"
+          test -s "$LEGACY32"
+          unzip -l "$STANDARD" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
+          unzip -l "$STANDARD" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
+          unzip -l "$LEGACY32" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
+          ! unzip -l "$LEGACY32" | grep -F 'lib/arm64-v8a/'
+          apkanalyzer manifest application-id "$STANDARD" | grep -Fx 'com.kula.khmervoicer8'
+          apkanalyzer manifest application-id "$LEGACY32" | grep -Fx 'com.kula.khmervoicer8.legacy32'
 
-      - name: Upload APK artifact
+      - name: Upload normal dual-ABI APK
         uses: actions/upload-artifact@v4
         with:
-          name: KhmerVoiceR8Test-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: KhmerVoiceR8-standard-dual-ABI-debug
+          path: app/build/outputs/apk/standard/debug/app-standard-debug.apk
+          if-no-files-found: error
+
+      - name: Upload isolated ARM32 test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KhmerVoiceR8-legacy32-test-debug
+          path: app/build/outputs/apk/legacy32Test/debug/app-legacy32Test-debug.apk
           if-no-files-found: error
