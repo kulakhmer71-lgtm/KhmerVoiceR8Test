@@ -20,6 +20,9 @@ android {
         versionCode 2
         versionName '0.2-native-foundation'
 
+        // One application package supports both ABIs.
+        // ARM32-only legacy engine libraries belong under jniLibs/armeabi-v7a;
+        // ARM64 libraries must be genuine arm64-v8a binaries.
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
@@ -28,22 +31,6 @@ android {
             cmake {
                 cppFlags '-std=c++17 -Wall -Wextra'
             }
-        }
-    }
-
-    // Keep the normal dual-ABI build unchanged. The isolated legacy32Test
-    // variant is a separate installable test package and cannot replace it.
-    flavorDimensions += 'engineAbi'
-    productFlavors {
-        standard {
-            dimension 'engineAbi'
-            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
-        }
-        legacy32Test {
-            dimension 'engineAbi'
-            applicationIdSuffix '.legacy32'
-            versionNameSuffix '-legacy32-test'
-            ndk { abiFilters 'armeabi-v7a' }
         }
     }
 
