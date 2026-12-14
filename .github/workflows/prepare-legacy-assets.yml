@@ -1,0 +1,70 @@
+name: Prepare legacy Khmer voice assets
+
+on:
+  push:
+    branches:
+      - main
+      - work/khm-r8-native-engine
+    paths:
+      - 'incoming/**'
+      - '.github/workflows/prepare-legacy-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install archive and ELF inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip binutils
+
+      - name: Verify uploaded source files exist
+        run: |
+          set -euo pipefail
+          test -s incoming/khmer-voice-6.5.apk
+          test -s incoming/khm-r8.zip
+          echo "Both required source files are present."
+
+      - name: Verify APK and KHM R8 ZIP integrity
+        run: |
+          set -euo pipefail
+          unzip -t incoming/khmer-voice-6.5.apk
+          unzip -t incoming/khm-r8.zip
+          unzip -Z1 incoming/khmer-voice-6.5.apk | grep -Fx 'lib/armeabi-v7a/libtts_android.so'
+          unzip -Z1 incoming/khmer-voice-6.5.apk | grep -Fx 'lib/armeabi-v7a/libtts_android_neon.so'
+          unzip -Z1 incoming/khm-r8.zip | grep -Eq '^km-kh-x-khm_8/hmm/.*\.voice$'
+          unzip -Z1 incoming/khm-r8.zip | grep -Fx 'km-kh-x-khm_8/hmm/engine_config_km_kh.pb'
+
+      - name: Extract ARM32 native engine candidates
+        run: |
+          set -euo pipefail
+          mkdir -p prepared/armeabi-v7a
+          unzip -p incoming/khmer-voice-6.5.apk lib/armeabi-v7a/libtts_android.so > prepared/armeabi-v7a/libtts_android.so
+          unzip -p incoming/khmer-voice-6.5.apk lib/armeabi-v7a/libtts_android_neon.so > prepared/armeabi-v7a/libtts_android_neon.so
+          readelf -h prepared/armeabi-v7a/libtts_android.so | grep -E 'Class:.*ELF32'
+          readelf -h prepared/armeabi-v7a/libtts_android.so | grep -E 'Machine:.*ARM'
+          readelf -h prepared/armeabi-v7a/libtts_android_neon.so | grep -E 'Class:.*ELF32'
+          readelf -h prepared/armeabi-v7a/libtts_android_neon.so | grep -E 'Machine:.*ARM'
+          cp incoming/khm-r8.zip prepared/khm-r8.zip
+          sha256sum incoming/khmer-voice-6.5.apk incoming/khm-r8.zip prepared/armeabi-v7a/*.so > prepared/SHA256SUMS.txt
+          {
+            echo "Source APK: incoming/khmer-voice-6.5.apk"
+            echo "Voice package: incoming/khm-r8.zip"
+            echo "Native library ABI: armeabi-v7a (32-bit ARM)"
+            echo "Important: successful archive validation does not prove that this engine can synthesize the KHM R8 model."
+          } > prepared/VALIDATION.txt
+
+      - name: Upload validated staging package
+        uses: actions/upload-artifact@v4
+        with:
+          name: KhmerVoiceR8-validated-legacy-assets
+          path: prepared/
+          if-no-files-found: error
+          retention-days: 14
