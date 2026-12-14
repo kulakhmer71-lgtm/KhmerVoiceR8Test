@@ -7,7 +7,6 @@ on:
       - work/khm-r8-native-engine
     paths:
       - 'incoming/**'
-      - '.github/workflows/prepare-legacy-assets.yml'
   workflow_dispatch:
 
 permissions:
