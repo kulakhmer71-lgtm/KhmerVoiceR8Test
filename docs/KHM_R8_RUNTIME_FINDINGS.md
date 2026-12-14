@@ -360,3 +360,8 @@ has not yet been proven.
   or provide the Phonetic Arts HMM decoder and Vocaine vocoder.
 - Do not fabricate request buffers or change native readiness based on this
   partial protocol recovery.
+
+
+## Source APK identity clarification (2026-12-14)
+
+The user identifies the supplied Google TTS source application by its app name as **សំឡេងខ្មែរ 6.35**. In this project, references to the supplied Google TTS APK refer to that user-provided **សំឡេងខ្មែរ 6.35** application. Do not relabel it as “Google TTS 6.5”; that was an incorrect shorthand. The technical inspection findings above remain tied to the actual APK bytes and their recorded SHA-256, not to an assumed product version.
