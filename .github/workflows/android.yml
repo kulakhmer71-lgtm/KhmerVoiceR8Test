@@ -1,5 +1,5 @@
 name: Android Debug APK
-# Build the normal dual-ABI package and a separate 32-bit-only test package.
+# Build one installable app package containing the supported 32-bit and 64-bit ABIs.
 on:
   push:
     branches: [ "main", "work/khm-r8-native-engine" ]
@@ -40,35 +40,23 @@ jobs:
         run: python3 -m unittest discover -s tools/tests -v
 
       - name: Run Android lint and unit tests
-        run: gradle --no-daemon lintStandardDebug testStandardDebugUnitTest
+        run: gradle --no-daemon lintDebug testDebugUnitTest
 
-      - name: Build normal dual-ABI APK and isolated ARM32 test APK
-        run: gradle --no-daemon assembleStandardDebug assembleLegacy32TestDebug
+      - name: Build one dual-ABI APK
+        run: gradle --no-daemon assembleDebug
 
-      - name: Verify packaged ABIs and package separation
+      - name: Verify both ABIs are packaged in the same APK
         run: |
           set -euo pipefail
-          STANDARD="app/build/outputs/apk/standard/debug/app-standard-debug.apk"
-          LEGACY32="app/build/outputs/apk/legacy32Test/debug/app-legacy32Test-debug.apk"
-          test -s "$STANDARD"
-          test -s "$LEGACY32"
-          unzip -l "$STANDARD" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
-          unzip -l "$STANDARD" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
-          unzip -l "$LEGACY32" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
-          ! unzip -l "$LEGACY32" | grep -F 'lib/arm64-v8a/'
-          apkanalyzer manifest application-id "$STANDARD" | grep -Fx 'com.kula.khmervoicer8'
-          apkanalyzer manifest application-id "$LEGACY32" | grep -Fx 'com.kula.khmervoicer8.legacy32'
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
+          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
+          apkanalyzer manifest application-id "$APK" | grep -Fx 'com.kula.khmervoicer8'
 
-      - name: Upload normal dual-ABI APK
+      - name: Upload single dual-ABI APK
         uses: actions/upload-artifact@v4
         with:
-          name: KhmerVoiceR8-standard-dual-ABI-debug
-          path: app/build/outputs/apk/standard/debug/app-standard-debug.apk
-          if-no-files-found: error
-
-      - name: Upload isolated ARM32 test APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KhmerVoiceR8-legacy32-test-debug
-          path: app/build/outputs/apk/legacy32Test/debug/app-legacy32Test-debug.apk
+          name: KhmerVoiceR8-dual-ABI-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
