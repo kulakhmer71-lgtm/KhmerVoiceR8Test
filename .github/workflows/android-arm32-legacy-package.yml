@@ -1,4 +1,4 @@
-name: ARM32 Legacy Engine Package Test
+name: Khmer Voice R8 - Single ARM32 APK
 
 on:
   push:
@@ -13,27 +13,25 @@ permissions:
   contents: read
 
 concurrency:
-  group: arm32-legacy-package-${{ github.ref }}
+  group: khmer-r8-single-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  package-arm32:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Verify supplied Khmer Voice 6.5 APK
+      - name: Verify original Khmer Voice 6.5 APK
         run: |
           set -euo pipefail
-          APK="incoming/khmer-voice-6.5.apk"
-          test -s "$APK"
-          ACTUAL_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          echo "APK_SHA256=$ACTUAL_SHA" >> "$GITHUB_ENV"
-          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android.so'
-          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android_neon.so'
+          SOURCE_APK="incoming/khmer-voice-6.5.apk"
+          test -s "$SOURCE_APK"
+          unzip -l "$SOURCE_APK" | grep -F 'lib/armeabi-v7a/libtts_android.so'
+          unzip -l "$SOURCE_APK" | grep -F 'lib/armeabi-v7a/libtts_android_neon.so'
 
-      - name: Extract original ARM32 engine libraries
+      - name: Extract required ARM32 engine libraries
         run: |
           set -euo pipefail
           DEST="app/src/main/jniLibs/armeabi-v7a"
@@ -42,8 +40,6 @@ jobs:
           unzip -p incoming/khmer-voice-6.5.apk lib/armeabi-v7a/libtts_android_neon.so > "$DEST/libtts_android_neon.so"
           test -s "$DEST/libtts_android.so"
           test -s "$DEST/libtts_android_neon.so"
-          file "$DEST"/*.so
-          sha256sum "$DEST"/*.so
 
       - name: Set up Java and Android SDK
         uses: actions/setup-java@v4
@@ -64,28 +60,30 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Run unit tests and build ARM32-only APK
-        run: |
-          gradle --no-daemon -Parm32Only=true testDebugUnitTest assembleDebug
-
-      - name: Verify ARM32-only package and engine exports
+      - name: Run tests and build one ARM32 APK
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          gradle --no-daemon -Parm32Only=true testDebugUnitTest assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk KhmerVoiceR8-ARM32-test.apk
+
+      - name: Verify the single APK
+        run: |
+          set -euo pipefail
+          APK="KhmerVoiceR8-ARM32-test.apk"
           test -s "$APK"
           unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android.so'
           unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android_neon.so'
           unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
           if unzip -l "$APK" | grep -q 'lib/arm64-v8a/'; then
-            echo "Unexpected ARM64 library found in ARM32-only APK"
+            echo "Unexpected ARM64 library in ARM32-only APK"
             exit 1
           fi
           apkanalyzer manifest application-id "$APK" | grep -Fx 'com.kula.khmervoicer8'
-          echo "PACKAGE STATUS: ARM32 libraries packaged. Synthesis is not yet wired or verified."
 
-      - name: Upload ARM32 packaging test APK
+      - name: Upload the only APK output
         uses: actions/upload-artifact@v4
         with:
-          name: KhmerVoiceR8-ARM32-engine-package-test
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: KhmerVoiceR8-ARM32-test
+          path: KhmerVoiceR8-ARM32-test.apk
           if-no-files-found: error
+          retention-days: 90
