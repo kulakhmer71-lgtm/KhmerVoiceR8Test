@@ -2,6 +2,7 @@ package com.google.android.tts.local.greco3;
 
 import android.content.Context;
 import android.os.Build;
+import android.os.Process;
 import android.util.Log;
 import com.google.speech.tts.engine.AbstractTtsController;
 import java.io.BufferedReader;
@@ -11,7 +12,7 @@ import java.util.Arrays;
 
 /**
  * Android implementation of the legacy controller's library/logging hooks.
- * Chooses the NEON variant only on 32-bit ARM CPUs that advertise NEON.
+ * Loads the original Khmer Voice 6.5 ARM32 library only in a 32-bit ARM process.
  */
 public final class AndroidTtsController extends AbstractTtsController {
     private static final String TAG = "AndroidTtsController";
@@ -24,16 +25,27 @@ public final class AndroidTtsController extends AbstractTtsController {
 
     @Override public synchronized boolean loadJni() {
         if (loaded) return true;
-        String abi = Build.CPU_ABI;
-        if (!"armeabi-v7a".equals(abi)) {
-            logError("tts", "Legacy engine supports ARM32 only; runtime ABI is " + abi);
+        if (Process.is64Bit()) {
+            logError("tts", "Legacy Khmer Voice 6.5 engine is ARM32-only; current app process is 64-bit.");
             return false;
         }
+        boolean hasArm32Abi = false;
+        for (String abi : Build.SUPPORTED_32_BIT_ABIS) {
+            if ("armeabi-v7a".equals(abi)) {
+                hasArm32Abi = true;
+                break;
+            }
+        }
+        if (!hasArm32Abi) {
+            logError("tts", "This Android system does not advertise armeabi-v7a 32-bit support.");
+            return false;
+        }
+
         String library = hasNeon() ? "tts_android_neon" : "tts_android";
         try {
             System.loadLibrary(library);
             loaded = true;
-            logInfo("tts", "Loaded " + library);
+            logInfo("tts", "Loaded " + library + " in 32-bit ARM process");
             return true;
         } catch (LinkageError | SecurityException error) {
             logError("tts", "Unable to load " + library + ": " + error.getMessage());
