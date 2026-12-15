@@ -7,63 +7,96 @@ on:
       - work/khm-r8-native-engine
     paths:
       - 'incoming/**'
+      - '.github/workflows/prepare-legacy-assets.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  validate-and-package:
+  inspect-and-stage:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install archive and ELF inspection tools
+      - name: Install inspection tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y unzip binutils
+          sudo apt-get install -y unzip binutils file curl
 
-      - name: Verify uploaded source files exist
+      - name: Verify source archives
         run: |
           set -euo pipefail
           test -s incoming/khmer-voice-6.5.apk
           test -s incoming/khm-r8.zip
-          echo "Both required source files are present."
-
-      - name: Verify APK and KHM R8 ZIP integrity
-        run: |
-          set -euo pipefail
           unzip -t incoming/khmer-voice-6.5.apk
           unzip -t incoming/khm-r8.zip
-          unzip -Z1 incoming/khmer-voice-6.5.apk | grep -Fx 'lib/armeabi-v7a/libtts_android.so'
-          unzip -Z1 incoming/khmer-voice-6.5.apk | grep -Fx 'lib/armeabi-v7a/libtts_android_neon.so'
           unzip -Z1 incoming/khm-r8.zip | grep -Eq '^km-kh-x-khm_8/hmm/.*\.voice$'
           unzip -Z1 incoming/khm-r8.zip | grep -Fx 'km-kh-x-khm_8/hmm/engine_config_km_kh.pb'
 
-      - name: Extract ARM32 native engine candidates
+      - name: Inventory and extract every native ABI from Khmer Voice 6.5
         run: |
           set -euo pipefail
-          mkdir -p prepared/armeabi-v7a
-          unzip -p incoming/khmer-voice-6.5.apk lib/armeabi-v7a/libtts_android.so > prepared/armeabi-v7a/libtts_android.so
-          unzip -p incoming/khmer-voice-6.5.apk lib/armeabi-v7a/libtts_android_neon.so > prepared/armeabi-v7a/libtts_android_neon.so
-          readelf -h prepared/armeabi-v7a/libtts_android.so | grep -E 'Class:.*ELF32'
-          readelf -h prepared/armeabi-v7a/libtts_android.so | grep -E 'Machine:.*ARM'
-          readelf -h prepared/armeabi-v7a/libtts_android_neon.so | grep -E 'Class:.*ELF32'
-          readelf -h prepared/armeabi-v7a/libtts_android_neon.so | grep -E 'Machine:.*ARM'
+          mkdir -p prepared/native prepared/reports
+          unzip -Z1 incoming/khmer-voice-6.5.apk | grep -E '^lib/[^/]+/[^/]+\.so$' > prepared/reports/native-library-inventory.txt || true
+          cat prepared/reports/native-library-inventory.txt
+          while IFS= read -r entry; do
+            [ -n "$entry" ] || continue
+            abi="$(printf '%s' "$entry" | cut -d/ -f2)"
+            name="$(basename "$entry")"
+            mkdir -p "prepared/native/$abi"
+            unzip -p incoming/khmer-voice-6.5.apk "$entry" > "prepared/native/$abi/$name"
+            {
+              echo "===== $entry ====="
+              file "prepared/native/$abi/$name"
+              readelf -h "prepared/native/$abi/$name" | grep -E 'Class:|Machine:'
+              echo "-- JNI exports --"
+              nm -D --defined-only "prepared/native/$abi/$name" 2>/dev/null | grep -E 'AbstractTtsController|JNI_OnLoad' || true
+              echo "-- Relevant embedded strings --"
+              strings "prepared/native/$abi/$name" | grep -Ei 'patts|phonetic|vocaine|synthesis|pipeline|voice|protobuf|jni' | head -100 || true
+              echo
+            } >> prepared/reports/native-analysis.txt
+          done < prepared/reports/native-library-inventory.txt
+
+      - name: Verify legacy controller JNI exports
+        run: |
+          set -euo pipefail
+          grep -q 'libtts_android.so' prepared/reports/native-library-inventory.txt
+          grep -q 'Java_com_google_speech_tts_engine_AbstractTtsController_jniConstruct' prepared/reports/native-analysis.txt
+          grep -q 'Java_com_google_speech_tts_engine_AbstractTtsController_jniInit' prepared/reports/native-analysis.txt
+          grep -q 'Java_com_google_speech_tts_engine_AbstractTtsController_jniSyncSetupBuffered' prepared/reports/native-analysis.txt
+          grep -q 'Java_com_google_speech_tts_engine_AbstractTtsController_jniSyncReadBuffered' prepared/reports/native-analysis.txt
+
+      - name: Decompile supplied APK for Java and protobuf request mapping
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o /tmp/jadx.zip https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip
+          mkdir -p /opt/jadx prepared/decompiled
+          unzip -q /tmp/jadx.zip -d /opt/jadx
+          chmod +x /opt/jadx/bin/jadx
+          /opt/jadx/bin/jadx --show-bad-code -d prepared/decompiled incoming/khmer-voice-6.5.apk
+          grep -RIlE 'AbstractTtsController|jniSyncSetupBuffered|SynthesisEngineSpecificRequest|SynthesisRequest' prepared/decompiled/sources > prepared/reports/controller-and-protobuf-source-files.txt || true
+          grep -RInE 'setupBuffered|SynthesisEngineSpecificRequest|SynthesisRequest|jniSyncSetupBuffered' prepared/decompiled/sources > prepared/reports/protobuf-call-sites.txt || true
+          test -s prepared/reports/controller-and-protobuf-source-files.txt
+
+      - name: Preserve KHM R8 source package and record hashes
+        run: |
+          set -euo pipefail
           cp incoming/khm-r8.zip prepared/khm-r8.zip
-          sha256sum incoming/khmer-voice-6.5.apk incoming/khm-r8.zip prepared/armeabi-v7a/*.so > prepared/SHA256SUMS.txt
+          sha256sum incoming/khmer-voice-6.5.apk incoming/khm-r8.zip prepared/native/*/*.so > prepared/SHA256SUMS.txt
           {
             echo "Source APK: incoming/khmer-voice-6.5.apk"
             echo "Voice package: incoming/khm-r8.zip"
-            echo "Native library ABI: armeabi-v7a (32-bit ARM)"
-            echo "Important: successful archive validation does not prove that this engine can synthesize the KHM R8 model."
+            echo "Native ABIs found:"
+            cut -d/ -f2 prepared/reports/native-library-inventory.txt | sort -u
+            echo "This is a read-only compatibility investigation. No legacy library is copied into the app until ABI, controller contract, protobuf schema, and R8 model compatibility are verified."
           } > prepared/VALIDATION.txt
 
-      - name: Upload validated staging package
+      - name: Upload inspected engine candidates and source analysis
         uses: actions/upload-artifact@v4
         with:
-          name: KhmerVoiceR8-validated-legacy-assets
+          name: KhmerVoiceR8-legacy-engine-inspection
           path: prepared/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
