@@ -62,7 +62,9 @@ final class LegacySynthesisProto {
             if (tag == 0) throw new IOException("Invalid protobuf tag 0");
             int field = (int) (tag >>> 3);
             int wire = (int) (tag & 7);
-            if (field == 5 && wire == 0) {
+            // Recovered bgl schema: field 1 is the required completion status;
+            // field 4 contains beh (PCM bytes + sample rate). Field 5 is not status.
+            if (field == 1 && wire == 0) {
                 status = checkedInt(cursor.varint(), "response status");
             } else if (field == 4 && wire == 2) {
                 byte[] audio = cursor.bytes();
