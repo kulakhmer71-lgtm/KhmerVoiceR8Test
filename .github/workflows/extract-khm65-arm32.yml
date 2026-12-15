@@ -1,0 +1,72 @@
+name: Extract Khmer Voice 6.5 ARM32 engine
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project branch
+        uses: actions/checkout@v4
+        with:
+          ref: work/khm-r8-native-engine
+
+      - name: Verify supplied APK
+        run: |
+          set -euo pipefail
+          test -s incoming/khmer-voice-6.5.apk
+          mkdir -p extracted/arm32 extracted/dex extracted/java
+
+      - name: Extract original ARM32 native libraries and DEX
+        run: |
+          set -euo pipefail
+          unzip -j incoming/khmer-voice-6.5.apk 'lib/armeabi-v7a/*.so' -d extracted/arm32
+          unzip -j incoming/khmer-voice-6.5.apk 'classes*.dex' -d extracted/dex
+          file extracted/arm32/*.so
+          readelf -h extracted/arm32/libtts_android.so | grep -E 'Class:|Machine:'
+          readelf -h extracted/arm32/libtts_android_neon.so | grep -E 'Class:|Machine:'
+
+      - name: Decompile APK DEX to Java for controller and protobuf recovery
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 -o /tmp/jadx.zip https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip
+          mkdir -p /opt/jadx
+          unzip -q /tmp/jadx.zip -d /opt/jadx
+          chmod +x /opt/jadx/bin/jadx
+          /opt/jadx/bin/jadx --no-res --show-bad-code -d extracted/java incoming/khmer-voice-6.5.apk
+          test -d extracted/java/sources
+
+      - name: Collect recovered TTS controller and protobuf classes
+        run: |
+          set -euo pipefail
+          mkdir -p extracted/recovered
+          find extracted/java/sources -type f \\( -path '*/com/google/speech/tts/*' -o -path '*/com/google/android/apps/speech/*' \\) -print > extracted/recovered/tts-java-files.txt
+          grep -RIlE 'jniConstruct|jniSyncSetupBuffered|class bix|class bfw|class bgl|Patts1HybridSynthesizerStream' extracted/java/sources > extracted/recovered/key-class-files.txt || true
+          printf 'DEX files: '; find extracted/dex -name '*.dex' | wc -l
+          printf 'Recovered TTS Java files: '; wc -l < extracted/recovered/tts-java-files.txt
+          printf 'Key controller/protobuf candidates: '; wc -l < extracted/recovered/key-class-files.txt
+
+      - name: Package extraction report
+        run: |
+          {
+            echo '# Khmer Voice 6.5 ARM32 extraction'
+            echo
+            echo 'Original APK: incoming/khmer-voice-6.5.apk'
+            echo
+            echo '## Native libraries'
+            sha256sum extracted/arm32/*.so
+            echo
+            echo '## Candidate Java classes'
+            cat extracted/recovered/key-class-files.txt
+          } > extracted/EXTRACTION_REPORT.md
+          cd extracted && zip -qr ../KhmerVoice65-ARM32-extracted.zip .
+
+      - name: Upload extracted engine and decompiled sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: KhmerVoice65-ARM32-extracted
+          path: KhmerVoice65-ARM32-extracted.zip
+          if-no-files-found: error
