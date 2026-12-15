@@ -23,10 +23,10 @@ This work targets the user-supplied Khmer Voice 6.5 APK and KHM R8 voice archive
 The app's current `AbstractTtsController.java` is a static-method shim, whereas the recovered original is an abstract class with instance native methods, controller state, initialization and Protobuf serialization methods. It is not a faithful Java integration boundary yet. Do not assume that the current shim plus the .so can perform synthesis.
 
 ### Dependency scope
-The decompiled APK contains a large shared obfuscated class graph (1,689 `defpackage` source files). A safe integration needs a deliberately minimized dependency closure for the request, settings, response, and required extensions; blindly copying the entire decompiled APK source would import unrelated app code and is not an acceptable integration approach. The request builder path from the Android TTS service through `ape` still needs tracing.
+The decompiled APK contains a large shared obfuscated class graph (1,689 `defpackage` source files). A safe integration needs a deliberately minimized dependency closure for the request, settings, response, and required extensions; blindly copying the entire decompiled APK source would import unrelated app code and is not an acceptable integration approach. The original Android service selects a voice/request object and routes it through `apd`/`apb`; text-to-token conversion is performed in `ati`/`atj` and the `ath` builder, producing `bix` with `biw` tokens. `ape` then submits this request to the native engine. This means a direct `new bix()` plus a text string is not equivalent to the original request-building pipeline. A complete compile-ready closure and exact Khmer request builder still need isolation.
 
 ### Step 1 result
-JNI ownership and message flow are identified, but the minimal compile-ready Protobuf/request dependency closure has not yet been isolated. Step 1 is therefore **in progress**, not complete.
+JNI ownership and message flow are identified, but the minimal compile-ready Protobuf/request dependency closure has not yet been isolated. Step 1 is therefore **in progress**, not complete. The key request path is now narrowed to `GoogleTTSService` → voice dispatch (`apd`/`apb`) → text normalization/tokenization (`ati`/`atj`/`ath`) → `bix`/`biw` → `ape` → `AbstractTtsController` → `bgl`/`beh`.
 
 ## Step 2 — ARM32 native library
 - The supplied APK contains `lib/armeabi-v7a/libtts_android.so` and `lib/armeabi-v7a/libtts_android_neon.so` (ELF32 ARM).
