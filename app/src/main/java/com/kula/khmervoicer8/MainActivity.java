@@ -81,7 +81,10 @@ public class MainActivity extends Activity {
                 try { unbindService(engineProbeConnection); } catch (IllegalArgumentException ignored) {}
                 engineProbeBound = false;
             }
-            show("ដំណើរការ Native Engine Probe បានបិទ ឬគាំង។ កម្មវិធី Khmer Voice R8 មេនៅបន្តដំណើរការ។");
+            String lastStage = getSharedPreferences("khm_r8_probe", MODE_PRIVATE)
+                    .getString("last_stage", "មិនមានសញ្ញាសម្គាល់");
+            show("Native Engine Probe បានបិទ ឬគាំង។ ដំណាក់កាលចុងក្រោយ៖ "
+                    + lastStage + "។ កម្មវិធីមេនៅបន្តដំណើរការ។");
         }
     };
 
