@@ -50,7 +50,9 @@ public final class LegacyEngineProbeService extends Service {
         boolean pcmGenerated = false;
         boolean playbackStarted = false;
         int pcmBytes = 0;
+        markStage("ចាប់ផ្ដើម Probe");
         try {
+            markStage("ពិនិត្យទីតាំងទិន្នន័យ KHM R8");
             File voice = new File(new File(getFilesDir(), "voice"),
                     KhmerR8Runtime.VOICE_FOLDER);
             File hmm = new File(voice, "hmm");
@@ -59,8 +61,10 @@ public final class LegacyEngineProbeService extends Service {
                 throw new IllegalStateException("KHM R8 hmm/pipeline is missing");
             }
 
+            markStage("បង្កើត AndroidTtsController");
             synchronized (this) {
                 if (controller == null) controller = new AndroidTtsController(this);
+                markStage("ផ្ទុក Native Library និង init KHM R8");
                 initialized = controller.isInitialized()
                         || controller.init(pipeline.getAbsolutePath(), hmm.getAbsolutePath());
             }
@@ -68,10 +72,12 @@ public final class LegacyEngineProbeService extends Service {
                 throw new IllegalStateException("6.5 native engine rejected KHM R8 pipeline");
             }
 
+            markStage("បង្កើត PCM ពីអត្ថបទខ្មែរ");
             byte[] pcm = LegacyTtsSynthesizer.synthesize(controller, hmm, TEST_TEXT);
             pcmBytes = pcm.length;
             pcmGenerated = pcmBytes > 0;
 
+            markStage("រៀបចំ AudioTrack សម្រាប់ចាក់ PCM");
             int minBuffer = AudioTrack.getMinBufferSize(
                     SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO,
                     AudioFormat.ENCODING_PCM_16BIT);
@@ -88,6 +94,7 @@ public final class LegacyEngineProbeService extends Service {
                 if (track.getState() != AudioTrack.STATE_INITIALIZED) {
                     throw new IllegalStateException("Android AudioTrack failed to initialize");
                 }
+                markStage("ចាក់សំឡេង PCM");
                 track.play();
                 int offset = 0;
                 while (offset < pcm.length) {
@@ -110,10 +117,12 @@ public final class LegacyEngineProbeService extends Service {
                 track.release();
             }
 
+            markStage("សាកល្បងចប់ដោយជោគជ័យ");
             detail = "KHM R8 PCM synthesis succeeded: " + pcmBytes
                     + " bytes at 22050 Hz. Audio playback was sent to the device. "
                     + "Please confirm whether you heard Khmer speech.";
         } catch (Throwable error) {
+            markStage("Java exception: " + error.getClass().getSimpleName());
             detail = "KHM R8 synthesis/playback test failed: "
                     + error.getClass().getSimpleName()
                     + (error.getMessage() == null ? "" : " - " + error.getMessage())
@@ -136,6 +145,13 @@ public final class LegacyEngineProbeService extends Service {
                 // The Activity may have closed while the test was running.
             }
         }
+    }
+
+    private void markStage(String stage) {
+        // SharedPreferences are visible to the main process; commit before each
+        // risky JNI boundary so a native SIGSEGV still leaves a useful breadcrumb.
+        getSharedPreferences("khm_r8_probe", MODE_PRIVATE)
+                .edit().putString("last_stage", stage).commit();
     }
 
     @Override public void onDestroy() {
