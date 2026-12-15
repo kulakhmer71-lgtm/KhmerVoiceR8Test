@@ -28,7 +28,9 @@ jobs:
           set -euo pipefail
           APK="incoming/khmer-voice-6.5.apk"
           test -s "$APK"
-          echo "APK_SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          ACTUAL_SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "APK_SHA256=$ACTUAL_SHA" >> "$GITHUB_ENV"
+          test "$ACTUAL_SHA" = "e69c7f07995ba91e51765161c3062ba18d75bb61"
           unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android.so'
           unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android_neon.so'
 
