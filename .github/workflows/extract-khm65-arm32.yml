@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p extracted/recovered
-          find extracted/java/sources -type f \\( -path '*/com/google/speech/tts/*' -o -path '*/com/google/android/apps/speech/*' \\) -print > extracted/recovered/tts-java-files.txt
+          find extracted/java/sources -type f | grep -E 'com/google/speech/tts/|com/google/android/apps/speech/' > extracted/recovered/tts-java-files.txt || true
           grep -RIlE 'jniConstruct|jniSyncSetupBuffered|class bix|class bfw|class bgl|Patts1HybridSynthesizerStream' extracted/java/sources > extracted/recovered/key-class-files.txt || true
           printf 'DEX files: '; find extracted/dex -name '*.dex' | wc -l
           printf 'Recovered TTS Java files: '; wc -l < extracted/recovered/tts-java-files.txt
