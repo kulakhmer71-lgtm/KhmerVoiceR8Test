@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
             if (runtimeStatus != null) runtimeStatus.setText("កំពុងពិនិត្យ...");
         });
         new Thread(() -> {
-            KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(getFilesDir());
+            KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(this);
             StringBuilder report = new StringBuilder();
             report.append(runtime.modelPresent
                     ? "✓ កញ្ចប់ទិន្នន័យ KHM R8៖ បានដំឡើង និងផ្ទៀងផ្ទាត់\n"
@@ -339,7 +339,7 @@ public class MainActivity extends Activity {
     }
 
     private void testKhmerVoice() {
-        KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(getFilesDir());
+        KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(this);
         if (!runtime.modelPresent) {
             show("មិនទាន់មានទិន្នន័យ Khmer R8 ត្រឹមត្រូវទេ៖ " + runtime.detail);
             return;
@@ -357,7 +357,7 @@ public class MainActivity extends Activity {
 
         byte[] pcm = KhmerR8Runtime.synthesize(
                 "សួស្តី ខ្ញុំស្រឡាញ់ភាសាខ្មែរ។",
-                new File(getFilesDir(), "voice/km-kh-x-khm_8"));
+                this);
         if (pcm == null || pcm.length < 2 || (pcm.length & 1) != 0) {
             show("Native Runtime មិនបានបង្កើតទិន្នន័យ PCM16 ត្រឹមត្រូវទេ។");
             return;
