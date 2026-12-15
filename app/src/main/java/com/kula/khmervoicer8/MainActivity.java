@@ -5,6 +5,12 @@ import android.app.DownloadManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.IBinder;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.RemoteException;
+import android.content.ComponentName;
+import android.content.ServiceConnection;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -36,6 +42,48 @@ public class MainActivity extends Activity {
     private long activeDownloadId = -1L;
     private boolean receiverRegistered = false;
     private boolean processingDownload = false;
+    private Messenger engineProbeMessenger;
+    private boolean engineProbeBound = false;
+
+    private final Messenger engineProbeClient = new Messenger(new Handler(Looper.getMainLooper()) {
+        @Override public void handleMessage(Message message) {
+            if (message.what != LegacyEngineProbeService.MSG_RESULT) return;
+            Bundle data = message.getData();
+            show(data.getString("detail", "Native engine probe returned no details."));
+            if (engineProbeBound) {
+                try { unbindService(engineProbeConnection); } catch (IllegalArgumentException ignored) {}
+                engineProbeBound = false;
+            }
+            engineProbeMessenger = null;
+        }
+    });
+
+    private final ServiceConnection engineProbeConnection = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder service) {
+            engineProbeMessenger = new Messenger(service);
+            Message request = Message.obtain(null, LegacyEngineProbeService.MSG_PROBE);
+            request.replyTo = engineProbeClient;
+            try {
+                engineProbeMessenger.send(request);
+                show("កំពុងផ្ទុក Native Engine និងពិនិត្យ pipeline ក្នុង process ដាច់ដោយឡែក...");
+            } catch (RemoteException error) {
+                show("មិនអាចផ្ញើសំណើទៅ Native Engine Probe បានទេ៖ " + error.getMessage());
+                if (engineProbeBound) {
+                    try { unbindService(engineProbeConnection); } catch (IllegalArgumentException ignored) {}
+                    engineProbeBound = false;
+                }
+            }
+        }
+
+        @Override public void onServiceDisconnected(ComponentName name) {
+            engineProbeMessenger = null;
+            if (engineProbeBound) {
+                try { unbindService(engineProbeConnection); } catch (IllegalArgumentException ignored) {}
+                engineProbeBound = false;
+            }
+            show("ដំណើរការ Native Engine Probe បានបិទ ឬគាំង។ កម្មវិធី Khmer Voice R8 មេនៅបន្តដំណើរការ។");
+        }
+    };
 
     private final Runnable downloadPoll = new Runnable() {
         @Override public void run() {
@@ -120,7 +168,7 @@ public class MainActivity extends Activity {
         });
         content.addView(choose);
         Button voiceTest = new Button(this);
-        voiceTest.setText("៤. សាកល្បងសំឡេងខ្មែរ");
+        voiceTest.setText("៤. ពិនិត្យ Native Engine និង R8 Pipeline (ដំណាក់កាល ១)");
         voiceTest.setOnClickListener(v -> testKhmerVoice());
         content.addView(voiceTest);
         status = new TextView(this);
@@ -156,7 +204,7 @@ public class MainActivity extends Activity {
                 googleText.getText().toString(), this::show));
         content.addView(googleTest);
         TextView note = new TextView(this);
-        note.setText("\nចំណាំសំខាន់៖ ប៊ូតុងលេខ ៥ ប្រើ Google TTS ដែលបានដំឡើងក្នុងទូរស័ព្ទប៉ុណ្ណោះ។ វាមិនប្រើទិន្នន័យ KHM R8 ដែលបាននាំចូលទេ។ ប៊ូតុងលេខ ៤ ពិនិត្យ Native Runtime របស់ KHM R8 ដាច់ដោយឡែក។ KHM R8 Runtime ពិតប្រាកដមិនទាន់បានបញ្ចូលទេ។");
+        note.setText("\nចំណាំ៖ ប៊ូតុងលេខ ៤ សាកតែការផ្ទុក Native Engine និង R8 Pipeline ក្នុង process ដាច់ដោយឡែក ដើម្បីកុំឱ្យការគាំង native បិទកម្មវិធីមេ។ វាមិនទាន់បង្កើតសំឡេង PCM ទេ។ ប៊ូតុងលេខ ៥ ប្រើ Google TTS របស់ទូរស័ព្ទដាច់ដោយឡែក មិនមែន KHM R8 ទេ។");
         note.setTextSize(14);
         content.addView(note);
         scroll.addView(content);
@@ -344,26 +392,17 @@ public class MainActivity extends Activity {
             show("មិនទាន់មានទិន្នន័យ Khmer R8 ត្រឹមត្រូវទេ៖ " + runtime.detail);
             return;
         }
-        if (!runtime.nativeLoaded) {
-            show("ទិន្នន័យ Khmer R8 ត្រូវបានដំឡើងហើយ ប៉ុន្តែ Native Synthesis Engine មិនទាន់មាន៖ "
-                    + runtime.detail);
+        if (engineProbeBound) {
+            show("ការពិនិត្យ Native Engine កំពុងដំណើរការ។ សូមរង់ចាំ...");
             return;
         }
-        if (!runtime.ready) {
-            show("បានរកឃើញទិន្នន័យ KHM R8 និង Native Library ប៉ុន្តែម៉ាស៊ីនបង្កើតសំឡេង R8 មិនទាន់មាន។ "
-                    + "ស្ថានភាពលម្អិត៖ " + runtime.detail);
-            return;
+        Intent intent = new Intent(this, LegacyEngineProbeService.class);
+        engineProbeBound = bindService(intent, engineProbeConnection, Context.BIND_AUTO_CREATE);
+        if (!engineProbeBound) {
+            show("មិនអាចចាប់ផ្ដើម Native Engine Probe ដាច់ដោយឡែកបានទេ។");
+        } else {
+            show("បានចាប់ផ្ដើមការពិនិត្យ Native Engine ដាច់ដោយឡែក។ វានឹងពិនិត្យ Library និង R8 Pipeline ប៉ុណ្ណោះ មិនទាន់បង្កើតសំឡេងទេ។");
         }
-
-        byte[] pcm = KhmerR8Runtime.synthesize(
-                "សួស្តី ខ្ញុំស្រឡាញ់ភាសាខ្មែរ។",
-                this);
-        if (pcm == null || pcm.length < 2 || (pcm.length & 1) != 0) {
-            show("Native Runtime មិនបានបង្កើតទិន្នន័យ PCM16 ត្រឹមត្រូវទេ។");
-            return;
-        }
-        show("Runtime បានបង្កើតទិន្នន័យ PCM16 ចំនួន " + pcm.length
-                + " bytes។ ត្រូវសាកល្បងសំឡេងលើឧបករណ៍ជាក់ស្ដែងបន្តទៀត។");
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -400,6 +439,10 @@ public class MainActivity extends Activity {
         if (receiverRegistered) {
             try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}
             receiverRegistered = false;
+        }
+        if (engineProbeBound) {
+            try { unbindService(engineProbeConnection); } catch (IllegalArgumentException ignored) {}
+            engineProbeBound = false;
         }
         if (googleTtsBridge != null) googleTtsBridge.shutdown();
         super.onDestroy();
