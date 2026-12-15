@@ -20,6 +20,11 @@
         </activity>
 
         <service
+            android:name=".LegacyEngineProbeService"
+            android:process=":khm_r8_engine_probe"
+            android:exported="false" />
+
+        <service
             android:name=".KhmerVoiceTtsService"
             android:label="@string/tts_engine_name"
             android:permission="android.permission.BIND_TEXT_SERVICE"
