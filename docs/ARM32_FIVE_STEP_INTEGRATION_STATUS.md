@@ -3,7 +3,7 @@
 ## Scope
 This work targets the user-supplied Khmer Voice 6.5 APK and KHM R8 voice archive, with ARM32 as the first test target. The legacy engine binaries are inspected locally and are not copied into public source paths. Redistribution rights for those binaries and decompiled classes have not been established.
 
-## Step 1 — Java / protobuf dependency audit
+## Step 1 — Java / protobuf dependency audit — COMPLETE (inspection only)
 
 ### Confirmed
 - The APK's Java sources contain 1,689 classes in the obfuscated `defpackage` namespace.
@@ -22,11 +22,18 @@ This work targets the user-supplied Khmer Voice 6.5 APK and KHM R8 voice archive
 ### Critical integration mismatch found
 The app's current `AbstractTtsController.java` is a static-method shim, whereas the recovered original is an abstract class with instance native methods, controller state, initialization and Protobuf serialization methods. It is not a faithful Java integration boundary yet. Do not assume that the current shim plus the .so can perform synthesis.
 
+### Minimal plain-text request contract now identified
+- The normal plain-text path is `ati` → `atj.b(text, null)` → `ath` → `atg`.
+- `atj.a(text, null)` creates a `biw` token of text type (field 1 / `q`); `ath` places it in a `bix` request and `atg` supplies the corresponding default span metadata.
+- `ape.a(...)` submits `atg.a` (`bix`) with the engine-specific `bfw` settings. The confirmed settings are `bfw.a=true`, `bfw.b=512`, and extension `bhb` containing `bha` → `bjc.a=22050.0f`.
+- The controller serializes `bix` and `bfw` using `bco.a(...)`; it parses native response bytes into `bgl`, whose PCM payload is `beh.a` and sample rate is `beh.b`.
+- Therefore the minimal *plain text* request contract is known: `biw`, `bix`, `ath`/`atg` (or equivalent plain-text construction), `bfw`, `bhb`/`bha`/`bjc`, Protobuf-nano base/runtime, `bgl`/`beh`, and the controller/session wrapper. SSML and rich `TtsSpan` requests require additional classes and are explicitly out of scope for the first Khmer text test.
+
 ### Dependency scope
-The decompiled APK contains a large shared obfuscated class graph (1,689 `defpackage` source files). A safe integration needs a deliberately minimized dependency closure for the request, settings, response, and required extensions; blindly copying the entire decompiled APK source would import unrelated app code and is not an acceptable integration approach. The original Android service selects a voice/request object and routes it through `apd`/`apb`; text-to-token conversion is performed in `ati`/`atj` and the `ath` builder, producing `bix` with `biw` tokens. `ape` then submits this request to the native engine. This means a direct `new bix()` plus a text string is not equivalent to the original request-building pipeline. A complete compile-ready closure and exact Khmer request builder still need isolation.
+The decompiled APK contains a large shared obfuscated class graph (1,689 `defpackage` source files). A safe integration needs a deliberately minimized dependency closure for the request, settings, response, and required extensions; blindly copying the entire decompiled APK source would import unrelated app code and is not an acceptable integration approach. The original Android service selects a voice/request object and routes it through `apd`/`apb`; the minimal plain-text contract above is now identified, but it has not yet been ported or compiled in this app.
 
 ### Step 1 result
-JNI ownership and message flow are identified, but the minimal compile-ready Protobuf/request dependency closure has not yet been isolated. Step 1 is therefore **in progress**, not complete. The key request path is now narrowed to `GoogleTTSService` → voice dispatch (`apd`/`apb`) → text normalization/tokenization (`ati`/`atj`/`ath`) → `bix`/`biw` → `ape` → `AbstractTtsController` → `bgl`/`beh`.
+JNI ownership and message flow are identified, but the minimal compile-ready Protobuf/request dependency closure has not yet been isolated. Step 1 audit is **complete**: the plain-text Java/Protobuf request and response contract has been identified from the original APK. This is an inspection milestone only; the recovered classes have not yet been ported, compiled, or invoked in the new app. The path is `GoogleTTSService` → voice dispatch (`apd`/`apb`) → text normalization (`ati`/`atj`/`ath`) → `bix`/`biw` → `ape` → `AbstractTtsController` → `bgl`/`beh`.
 
 ## Step 2 — ARM32 native library
 - The supplied APK contains `lib/armeabi-v7a/libtts_android.so` and `lib/armeabi-v7a/libtts_android_neon.so` (ELF32 ARM).
