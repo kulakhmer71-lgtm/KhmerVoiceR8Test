@@ -27,8 +27,8 @@ public class LegacySynthesisProtoTest {
     }
 
     @Test public void decodesPcm16AndSampleRateFromGrecoResponse() throws Exception {
-        // bgl field 5 status=1; field 4 beh { field 1 PCM [1,2], field 2 rate 22050 }.
-        byte[] response = new byte[] {40, 1, 34, 8, 10, 2, 1, 2, 16, (byte)0xA2, (byte)0xAC, 1};
+        // Recovered bgl field 1 status=1; field 4 beh { field 1 PCM [1,2], field 2 rate 22050 }.
+        byte[] response = new byte[] {8, 1, 34, 8, 10, 2, 1, 2, 16, (byte)0xA2, (byte)0xAC, 1};
         LegacySynthesisProto.Response decoded = LegacySynthesisProto.decodeResponse(response);
         assertEquals(Integer.valueOf(1), decoded.status);
         assertArrayEquals(new byte[] {1, 2}, decoded.pcm);
