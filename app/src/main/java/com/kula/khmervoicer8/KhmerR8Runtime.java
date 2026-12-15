@@ -1,24 +1,25 @@
 package com.kula.khmervoicer8;
 
 import android.content.Context;
-import com.google.android.tts.local.greco3.AndroidTtsController;
 import java.io.File;
 
 /**
- * KHM R8 bootstrap for the recovered Khmer Voice 6.5 ARM32 engine.
+ * Safe KHM R8 resource checker.
  *
- * The R8 archive supplies voice/model resources; the legacy controller supplies
- * the synthesis runtime. Readiness here means that the model is valid and the
- * legacy controller accepted the R8 pipeline. Actual PCM output is checked
- * separately on every synthesis request.
+ * The recovered Khmer Voice 6.5 ARM32 JNI controller is experimental and has
+ * not passed a real device synthesis test. Do not construct or call it from the
+ * main app process: a native crash cannot be caught by Java exception handlers.
+ * Keep the UI responsive and report the engine as unavailable until the JNI
+ * request/response ABI and R8 model compatibility are verified.
  */
 final class KhmerR8Runtime {
     static final String VOICE_ID = "km-kh-x-khm";
     static final String VOICE_FOLDER = "km-kh-x-khm_8";
-    private static AndroidTtsController controller;
-    private static File voiceDirectory;
-    private static boolean initialized;
-    private static String lastError = "Not initialized";
+
+    private static final String NOT_READY =
+            "KHM R8 voice data is present, but the experimental Khmer Voice 6.5 "
+            + "native synthesis bridge is disabled to prevent an app crash. "
+            + "Real Khmer PCM synthesis is not yet verified.";
 
     private KhmerR8Runtime() {}
 
@@ -40,71 +41,33 @@ final class KhmerR8Runtime {
         File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
         String problem = validateModel(voice);
         if (problem != null) {
-            initialized = false;
-            lastError = problem;
-            return new Status(false, false, false, "KHM R8 model invalid or incomplete: " + problem);
+            return new Status(false, false, false,
+                    "KHM R8 model invalid or incomplete: " + problem);
         }
-        try {
-            if (controller == null) controller = new AndroidTtsController(context);
-            if (!controller.loadJni()) {
-                initialized = false;
-                lastError = "Khmer Voice 6.5 native library unavailable; this engine requires a 32-bit ARM process.";
-                return new Status(true, false, false, lastError);
-            }
-            File hmm = new File(voice, "hmm");
-            File pipeline = new File(hmm, "pipeline");
-            if (!controller.isInitialized()
-                    && !controller.init(pipeline.getAbsolutePath(), hmm.getAbsolutePath())) {
-                initialized = false;
-                lastError = "Khmer Voice 6.5 rejected the KHM R8 pipeline/project directory.";
-                return new Status(true, true, false, lastError);
-            }
-            voiceDirectory = voice;
-            initialized = true;
-            lastError = "KHM R8 pipeline accepted by the legacy ARM32 controller; real Khmer PCM still requires a phrase test.";
-            return new Status(true, true, true, lastError);
-        } catch (RuntimeException | LinkageError error) {
-            initialized = false;
-            lastError = error.getClass().getSimpleName() + ": " + error.getMessage();
-            return new Status(true, false, false, "Legacy engine initialization failed: " + lastError);
-        }
+        // Deliberately do not load the recovered ARM32 JNI library or invoke
+        // jniConstruct/jniInit/jniSyncSetupBuffered from the app process.
+        return new Status(true, false, false, NOT_READY);
     }
 
     static synchronized boolean isAvailable(Context context) {
-        return inspect(context).ready;
+        return false;
     }
 
     static synchronized byte[] synthesize(String text, Context context) {
-        if (text == null || text.trim().isEmpty()) return null;
-        Status status = inspect(context);
-        if (!status.ready || controller == null || voiceDirectory == null) return null;
-        try {
-            return LegacyTtsSynthesizer.synthesize(
-                    controller, new File(voiceDirectory, "hmm"), text);
-        } catch (Exception | LinkageError error) {
-            lastError = "Khmer synthesis failed: " + error.getClass().getSimpleName()
-                    + ": " + error.getMessage();
-            return null;
-        }
+        // Synthesis stays disabled until the native bridge is verified.
+        return null;
     }
 
     static synchronized String lastError() {
-        return lastError;
+        return NOT_READY;
     }
 
     static synchronized void stop() {
-        // The recovered JNI API exposes buffered-session finalization but no
-        // independently verified cancellation entry point. Do not call a
-        // guessed native symbol; the synthesizer finalizes its active session.
+        // No native synthesis session is started in this safe diagnostic build.
     }
 
     static synchronized void close() {
-        if (controller != null) {
-            controller.close();
-            controller = null;
-        }
-        initialized = false;
-        voiceDirectory = null;
+        // No native controller is created in this safe diagnostic build.
     }
 
     private static String validateModel(File voice) {
