@@ -1,5 +1,7 @@
 name: Extract Khmer Voice 6.5 ARM32 engine
 on:
+  push:
+    branches: [ "work/khm-r8-native-engine" ]
   workflow_dispatch:
 
 permissions:
