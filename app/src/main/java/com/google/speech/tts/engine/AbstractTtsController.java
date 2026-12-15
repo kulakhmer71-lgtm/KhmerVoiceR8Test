@@ -1,100 +1,108 @@
 package com.google.speech.tts.engine;
 
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
 /**
- * JNI compatibility boundary recovered from the user-provided
- * "សំឡេងខ្មែរ 6,5" APK's classes.dex.
- *
- * This class intentionally mirrors the original JNI owner name and exact
- * native signatures so the original ARM32 libtts_android*.so exports resolve.
- * It accepts serialized protobuf payloads; it does not invent their schema.
- *
- * The original APK's protobuf message types are obfuscated in DEX. Callers
- * must provide the exact serialized SynthesisRequest and
- * SynthesisEngineSpecificRequest messages before synthesis can be used.
+ * ARM32 JNI boundary matching the owner class and instance-method ABI used by
+ * the supplied Khmer Voice 6.5 native libraries. Protobuf encoding is kept
+ * outside this class until the original message graph is ported.
  */
-public final class AbstractTtsController implements AutoCloseable {
-    private static final String LIBRARY = "tts_android";
+public abstract class AbstractTtsController implements AutoCloseable {
+    public static final int PIPELINE_BUFFER_INITIAL_SIZE = 32768;
+    public long controllerRef_;
+    public boolean isInitialized_ = false;
 
-    static {
-        System.loadLibrary(LIBRARY);
-    }
+    private native long jniConstruct();
+    private native void jniDelete(long handle);
+    private native boolean jniInit(long handle, String pipeline, String projectDirectory);
+    private native void jniSyncFinalizeBuffered(long sessionHandle);
+    private native byte[] jniSyncReadBuffered(long handle, long sessionHandle);
+    private native long jniSyncSetupBuffered(long handle, byte[] synthesisRequest,
+                                             byte[] engineSpecificRequest);
 
-    private long nativeHandle;
-    private boolean initialized;
+    public abstract boolean loadJni();
+    public abstract void logError(String origin, String message);
+    public abstract void logInfo(String origin, String message);
 
-    public AbstractTtsController() {
-        nativeHandle = jniConstruct();
-        if (nativeHandle == 0L) {
-            throw new IllegalStateException("Legacy TTS native controller construction failed");
+    public synchronized boolean init(String pipelineFile, String projectDirectory) {
+        try (InputStream input = new FileInputStream(pipelineFile)) {
+            return init(input, projectDirectory);
+        } catch (IOException error) {
+            logError("tts", "Unable to read pipeline file: " + error.getMessage());
+            return false;
         }
     }
 
-    /**
-     * The original controller reads the pipeline and project files as UTF-8
-     * text before passing their contents to jniInit(handle, pipeline, project).
-     */
-    public synchronized boolean initialize(String pipelineText, String projectText) {
-        ensureOpen();
-        if (pipelineText == null || projectText == null) {
-            throw new IllegalArgumentException("Pipeline and project text are required");
+    public synchronized boolean init(InputStream pipelineInput, String projectDirectory) {
+        if (pipelineInput == null || projectDirectory == null) return false;
+        if (!loadJni()) {
+            logError("tts", "Failed to load ARM32 TTS JNI library");
+            return false;
         }
-        initialized = jniInit(nativeHandle, pipelineText, projectText);
-        return initialized;
+        if (controllerRef_ != 0L) delete();
+        controllerRef_ = jniConstruct();
+        if (controllerRef_ == 0L) {
+            logError("tts", "Native controller construction returned zero");
+            return false;
+        }
+        try {
+            isInitialized_ = jniInit(controllerRef_, readUtf8(pipelineInput), projectDirectory);
+            if (!isInitialized_) logError("tts", "Native engine rejected pipeline/project");
+            return isInitialized_;
+        } catch (IOException | RuntimeException error) {
+            logError("tts", "Pipeline initialization failed: " + error.getMessage());
+            return false;
+        }
     }
 
-    /**
-     * Both arguments must be serialized protobuf messages in the exact order
-     * used by the original controller: SynthesisRequest, then
-     * SynthesisEngineSpecificRequest.
-     *
-     * @return native buffered-session handle, or 0 when initialization fails.
-     */
-    public synchronized long setupBuffered(byte[] synthesisRequest,
-                                            byte[] engineSpecificRequest) {
-        ensureInitialized();
+    public boolean isInitialized() {
+        return isInitialized_;
+    }
+
+    /** The two byte arrays must be the original serialized protobuf messages. */
+    public synchronized long initBufferedSession(byte[] synthesisRequest,
+                                                 byte[] engineSpecificRequest) {
+        if (!isInitialized_ || controllerRef_ == 0L) {
+            logError("tts", "Buffered synthesis requested before initialization");
+            return 0L;
+        }
         if (synthesisRequest == null || engineSpecificRequest == null) {
-            throw new IllegalArgumentException("Both serialized protobuf messages are required");
+            throw new IllegalArgumentException("Both protobuf request payloads are required");
         }
-        return jniSyncSetupBuffered(nativeHandle, synthesisRequest, engineSpecificRequest);
+        return jniSyncSetupBuffered(controllerRef_, synthesisRequest, engineSpecificRequest);
     }
 
-    /** Returns serialized response protobuf bytes for the given native session. */
     public synchronized byte[] readBuffered(long sessionHandle) {
-        ensureInitialized();
-        if (sessionHandle == 0L) throw new IllegalArgumentException("Invalid session handle");
-        return jniSyncReadBuffered(nativeHandle, sessionHandle);
+        if (!isInitialized_ || controllerRef_ == 0L || sessionHandle == 0L) return null;
+        return jniSyncReadBuffered(controllerRef_, sessionHandle);
     }
 
-    public synchronized void finalizeBuffered(long sessionHandle) {
-        ensureOpen();
-        if (sessionHandle != 0L) jniSyncFinalizeBuffered(sessionHandle);
-    }
-
-    @Override
-    public synchronized void close() {
-        if (nativeHandle != 0L) {
-            jniDelete(nativeHandle);
-            nativeHandle = 0L;
-            initialized = false;
+    public synchronized void finalizeBufferedSession(long sessionHandle) {
+        if (controllerRef_ != 0L && sessionHandle != 0L) {
+            jniSyncFinalizeBuffered(sessionHandle);
         }
     }
 
-    private void ensureOpen() {
-        if (nativeHandle == 0L) throw new IllegalStateException("Controller is closed");
+    public synchronized void delete() {
+        if (controllerRef_ != 0L) {
+            jniDelete(controllerRef_);
+            controllerRef_ = 0L;
+        }
+        isInitialized_ = false;
     }
 
-    private void ensureInitialized() {
-        ensureOpen();
-        if (!initialized) throw new IllegalStateException("Controller is not initialized");
+    @Override public void close() {
+        delete();
     }
 
-    // Exact signatures recovered from AbstractTtsController in classes.dex.
-    private static native long jniConstruct();
-    private static native void jniDelete(long handle);
-    private static native boolean jniInit(long handle, String pipelineText, String projectText);
-    private static native long jniSyncSetupBuffered(long handle,
-                                                    byte[] synthesisRequest,
-                                                    byte[] engineSpecificRequest);
-    private static native byte[] jniSyncReadBuffered(long handle, long sessionHandle);
-    private static native void jniSyncFinalizeBuffered(long sessionHandle);
+    private static String readUtf8(InputStream input) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream(PIPELINE_BUFFER_INITIAL_SIZE);
+        byte[] buffer = new byte[2048];
+        int count;
+        while ((count = input.read(buffer)) > 0) output.write(buffer, 0, count);
+        return output.toString("UTF-8");
+    }
 }
