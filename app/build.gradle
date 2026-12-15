@@ -13,6 +13,8 @@ android {
     compileSdk 35
     ndkVersion "27.2.12479018"
 
+    def arm32OnlyBuild = project.hasProperty('arm32Only') && project.property('arm32Only').toString() == 'true'
+
     defaultConfig {
         applicationId 'com.kula.khmervoicer8'
         minSdk 23
@@ -20,11 +22,15 @@ android {
         versionCode 2
         versionName '0.2-native-foundation'
 
-        // One application package supports both ABIs.
-        // ARM32-only legacy engine libraries belong under jniLibs/armeabi-v7a;
-        // ARM64 libraries must be genuine arm64-v8a binaries.
+        // The normal diagnostic build supports both ABIs. The legacy 6.5
+        // synthesis engine is ARM32-only, so its dedicated test build narrows
+        // the package to armeabi-v7a using -Parm32Only=true.
         ndk {
-            abiFilters 'arm64-v8a', 'armeabi-v7a'
+            if (arm32OnlyBuild) {
+                abiFilters 'armeabi-v7a'
+            } else {
+                abiFilters 'arm64-v8a', 'armeabi-v7a'
+            }
         }
 
         externalNativeBuild {
