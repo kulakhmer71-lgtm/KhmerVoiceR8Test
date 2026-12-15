@@ -2,6 +2,9 @@ package com.kula.khmervoicer8;
 
 import android.app.Service;
 import android.content.Intent;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
@@ -15,14 +18,16 @@ import com.google.android.tts.local.greco3.AndroidTtsController;
 import java.io.File;
 
 /**
- * Runs the experimental 6.5 native-library initialization in a separate app
- * process. A native SIGSEGV/abort will terminate this process, not MainActivity.
- * This service only probes library loading and KHM R8 pipeline initialization;
- * it does not claim that PCM synthesis works.
+ * Runs initialization and a real PCM synthesis/playback attempt in an isolated
+ * process so a native crash cannot terminate MainActivity.
  */
 public final class LegacyEngineProbeService extends Service {
     static final int MSG_PROBE = 1;
     static final int MSG_RESULT = 2;
+
+    private static final String TEST_TEXT =
+            "សួស្តី។ នេះជាការសាកល្បងសំឡេងខ្មែររបស់ KHM R8។";
+    private static final int SAMPLE_RATE = 22050;
 
     private AndroidTtsController controller;
 
@@ -31,7 +36,7 @@ public final class LegacyEngineProbeService extends Service {
                 @Override public void handleMessage(Message message) {
                     if (message.what != MSG_PROBE) return;
                     final Messenger replyTo = message.replyTo;
-                    new Thread(() -> runProbe(replyTo), "khm-r8-native-probe").start();
+                    new Thread(() -> runProbe(replyTo), "khm-r8-native-synthesis-test").start();
                 }
             });
 
@@ -42,6 +47,9 @@ public final class LegacyEngineProbeService extends Service {
     private void runProbe(Messenger replyTo) {
         String detail;
         boolean initialized = false;
+        boolean pcmGenerated = false;
+        boolean playbackStarted = false;
+        int pcmBytes = 0;
         try {
             File voice = new File(new File(getFilesDir(), "voice"),
                     KhmerR8Runtime.VOICE_FOLDER);
@@ -56,24 +64,76 @@ public final class LegacyEngineProbeService extends Service {
                 initialized = controller.isInitialized()
                         || controller.init(pipeline.getAbsolutePath(), hmm.getAbsolutePath());
             }
-            detail = initialized
-                    ? "Native library loaded and KHM R8 pipeline initialization succeeded in the isolated test process. PCM synthesis and audible Khmer are NOT verified yet."
-                    : "The 6.5 native library or KHM R8 pipeline initialization failed. Check the AndroidTtsController log for details.";
+            if (!initialized) {
+                throw new IllegalStateException("6.5 native engine rejected KHM R8 pipeline");
+            }
+
+            byte[] pcm = LegacyTtsSynthesizer.synthesize(controller, hmm, TEST_TEXT);
+            pcmBytes = pcm.length;
+            pcmGenerated = pcmBytes > 0;
+
+            int minBuffer = AudioTrack.getMinBufferSize(
+                    SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT);
+            if (minBuffer <= 0) {
+                throw new IllegalStateException("AudioTrack rejected 22050 Hz mono PCM format: " + minBuffer);
+            }
+            int bufferSize = Math.max(minBuffer, 4096);
+            AudioTrack track = new AudioTrack(
+                    AudioManager.STREAM_MUSIC, SAMPLE_RATE,
+                    AudioFormat.CHANNEL_OUT_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize, AudioTrack.MODE_STREAM);
+            try {
+                if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+                    throw new IllegalStateException("Android AudioTrack failed to initialize");
+                }
+                track.play();
+                int offset = 0;
+                while (offset < pcm.length) {
+                    int written = track.write(pcm, offset, pcm.length - offset);
+                    if (written <= 0) {
+                        throw new IllegalStateException("AudioTrack PCM write failed: " + written);
+                    }
+                    offset += written;
+                }
+                playbackStarted = true;
+                long frames = pcm.length / 2L;
+                long deadline = android.os.SystemClock.elapsedRealtime()
+                        + Math.max(5000L, frames * 1000L / SAMPLE_RATE + 3000L);
+                while (Integer.toUnsignedLong(track.getPlaybackHeadPosition()) < frames
+                        && android.os.SystemClock.elapsedRealtime() < deadline) {
+                    Thread.sleep(40L);
+                }
+            } finally {
+                try { track.stop(); } catch (Throwable ignored) {}
+                track.release();
+            }
+
+            detail = "KHM R8 PCM synthesis succeeded: " + pcmBytes
+                    + " bytes at 22050 Hz. Audio playback was sent to the device. "
+                    + "Please confirm whether you heard Khmer speech.";
         } catch (Throwable error) {
-            detail = "Native engine probe failed: " + error.getClass().getSimpleName()
-                    + (error.getMessage() == null ? "" : " - " + error.getMessage());
+            detail = "KHM R8 synthesis/playback test failed: "
+                    + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " - " + error.getMessage())
+                    + ". PCM generated=" + pcmGenerated + ", bytes=" + pcmBytes
+                    + ", playback started=" + playbackStarted;
         }
 
         if (replyTo != null) {
             Message response = Message.obtain(null, MSG_RESULT);
             Bundle data = new Bundle();
             data.putBoolean("initialized", initialized);
+            data.putBoolean("pcmGenerated", pcmGenerated);
+            data.putBoolean("playbackStarted", playbackStarted);
+            data.putInt("pcmBytes", pcmBytes);
             data.putString("detail", detail);
             response.setData(data);
             try {
                 replyTo.send(response);
             } catch (RemoteException ignored) {
-                // The Activity may have closed while the probe was running.
+                // The Activity may have closed while the test was running.
             }
         }
     }
