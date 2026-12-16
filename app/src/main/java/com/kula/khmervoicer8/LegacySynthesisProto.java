@@ -5,16 +5,19 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Minimal Protocol Buffers wire codec for the plain-text Greco3 request and
- * PCM response fields recovered from the supplied controller's DEX schema.
- * It intentionally avoids copying the full obfuscated protobuf class graph.
+ * Clean-room protobuf wire codec for the message fields recovered from the
+ * supplied Khmer Voice 6.5 DEX. Field numbers and call sequence were checked
+ * against bix, biw, bfw, bhb, bha, bjc, bgl and beh in that APK.
  */
 final class LegacySynthesisProto {
     private static final int ENGINE_AUDIO_CONFIG_EXTENSION_TAG = 1178638122;
 
     static final class Response {
+        // bgl field 5: continuation/status code; 0 ends the buffered session.
         final Integer status;
+        // bgl field 4 -> beh field 1: PCM16 bytes.
         final byte[] pcm;
+        // bgl field 4 -> beh field 2: sample rate in Hz.
         final Integer sampleRate;
 
         Response(Integer status, byte[] pcm, Integer sampleRate) {
@@ -26,21 +29,26 @@ final class LegacySynthesisProto {
 
     private LegacySynthesisProto() {}
 
+    /**
+     * Original call path builds one biw plain-text item (field 1), then places
+     * it in bix.repeated biw field 1. This is the serialized bix request.
+     */
     static byte[] textRequest(String text) {
         if (text == null) throw new IllegalArgumentException("Text is required");
         byte[] textUtf8 = text.getBytes(StandardCharsets.UTF_8);
-        // bix field 1 contains a biw; biw field 1 is plain text.
         byte[] biw = messageField(1, textUtf8);
         return messageField(1, biw);
     }
 
+    /**
+     * Mirrors ape.a(): bfw.field2=true, field3=512, and extension 1178638122
+     * containing bhb.field1 -> bha.field1 -> bjc.field15=float(22050.0).
+     */
     static byte[] engineRequest22050Hz() {
         ByteArrayOutputStream bfw = new ByteArrayOutputStream();
-        // bfw.a=true is field 2; bfw.b=512 is field 3.
         writeVarintField(bfw, 2, 1);
         writeVarintField(bfw, 3, 512);
 
-        // bfw extension bhb -> bha -> bjc; bjc.a is float field 15.
         ByteArrayOutputStream bjc = new ByteArrayOutputStream();
         writeFloatField(bjc, 15, 22050.0f);
         byte[] bha = messageField(1, bjc.toByteArray());
@@ -51,6 +59,11 @@ final class LegacySynthesisProto {
         return bfw.toByteArray();
     }
 
+    /**
+     * Mirrors bgl parsing: field 5 is the status consumed by the original
+     * synthesizer; field 4 is beh { field 1 PCM bytes, field 2 sample rate }.
+     * bgl field 1 is a different required enum and is NOT the completion flag.
+     */
     static Response decodeResponse(byte[] data) throws IOException {
         if (data == null) throw new IOException("Native response is null");
         Integer status = null;
@@ -62,13 +75,10 @@ final class LegacySynthesisProto {
             if (tag == 0) throw new IOException("Invalid protobuf tag 0");
             int field = (int) (tag >>> 3);
             int wire = (int) (tag & 7);
-            // Recovered bgl schema: field 1 is the required completion status;
-            // field 4 contains beh (PCM bytes + sample rate). Field 5 is not status.
-            if (field == 1 && wire == 0) {
+            if (field == 5 && wire == 0) {
                 status = checkedInt(cursor.varint(), "response status");
             } else if (field == 4 && wire == 2) {
-                byte[] audio = cursor.bytes();
-                AudioFields fields = decodeAudio(audio);
+                AudioFields fields = decodeAudio(cursor.bytes());
                 pcm = fields.pcm;
                 sampleRate = fields.sampleRate;
             } else {
@@ -93,6 +103,7 @@ final class LegacySynthesisProto {
         Cursor cursor = new Cursor(data);
         while (!cursor.done()) {
             long tag = cursor.varint();
+            if (tag == 0) throw new IOException("Invalid audio protobuf tag 0");
             int field = (int) (tag >>> 3);
             int wire = (int) (tag & 7);
             if (field == 1 && wire == 2) pcm = cursor.bytes();
