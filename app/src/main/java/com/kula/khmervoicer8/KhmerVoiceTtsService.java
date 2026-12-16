@@ -5,6 +5,7 @@ import android.speech.tts.TextToSpeechService;
 import android.speech.tts.SynthesisRequest;
 import android.speech.tts.SynthesisCallback;
 import android.media.AudioFormat;
+import android.util.Log;
 import androidx.media3.common.C;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.audio.SonicAudioProcessor;
@@ -124,14 +125,25 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // Time-stretch the PCM while keeping pitch at 1.0. Changing the
         // callback sample rate changes both speed and pitch, which made Khmer
         // voices sound unnaturally high/low when users changed reading speed.
-        byte[] outputPcm;
-        try {
-            outputPcm = timeStretchPreservingPitch(pcm,
-                    Math.max(0.25f, Math.min(4.0f, requestedSpeed)));
-        } catch (Exception processingError) {
-            callback.error();
-            callback.done();
-            return;
+        byte[] outputPcm = pcm;
+        // At normal speed, bypass Sonic completely and deliver the original
+        // native PCM. If optional time-stretching fails at a non-normal rate,
+        // keep speech audible by falling back to the original PCM instead of
+        // terminating the entire utterance with callback.error().
+        if (Math.abs(requestedSpeed - 1.0f) > 0.001f) {
+            try {
+                byte[] stretched = timeStretchPreservingPitch(pcm,
+                        Math.max(0.25f, Math.min(4.0f, requestedSpeed)));
+                if (stretched != null && stretched.length > 0
+                        && (stretched.length & 1) == 0) {
+                    outputPcm = stretched;
+                } else {
+                    Log.e("KhmerTTS", "Sonic returned empty/invalid PCM; using original audio.");
+                }
+            } catch (Exception processingError) {
+                Log.e("KhmerTTS", "Sonic time-stretch failed; using original audio.",
+                        processingError);
+            }
         }
         if (stopped || outputPcm == null || outputPcm.length == 0) {
             callback.error();
