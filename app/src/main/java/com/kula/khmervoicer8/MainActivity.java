@@ -267,6 +267,14 @@ public class MainActivity extends Activity {
         testVoice.setOnClickListener(v -> testKhmerSampleVoice());
         content.addView(testVoice);
 
+        // Diagnostic: report the exact voices and km-KH availability that
+        // Android's public TextToSpeech API receives from this service.
+        Button inspectVoices = new Button(this);
+        inspectVoices.setText(tx("ពិនិត្យបញ្ជីភាសាដែល Android ស្គាល់",
+                "Check languages Android detects"));
+        inspectVoices.setOnClickListener(v -> inspectAndroidTtsVoices());
+        content.addView(inspectVoices);
+
         Button about = new Button(this);
         about.setText(tx("អំពីកម្មវិធី","About app"));
         about.setOnClickListener(v -> showAbout());
