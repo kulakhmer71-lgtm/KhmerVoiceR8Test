@@ -176,7 +176,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         processor.setPitch(1.0f);
         processor.configure(new AudioProcessor.AudioFormat(
                 SAMPLE_RATE, 1, C.ENCODING_PCM_16BIT));
-        processor.flush(AudioProcessor.StreamMetadata.DEFAULT);
+        processor.flush();
 
         ByteBuffer input = ByteBuffer.allocateDirect(pcm.length)
                 .order(ByteOrder.nativeOrder());
