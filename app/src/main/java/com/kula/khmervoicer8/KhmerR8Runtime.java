@@ -63,6 +63,21 @@ final class KhmerR8Runtime {
         return validateModel(voice) == null;
     }
 
+    /** Use the locale and ID carried by the real installed voice metadata. */
+    static Locale voiceLocale(Context context) {
+        File metadata = new File(new File(new File(context.getFilesDir(), "voice"),
+                VOICE_FOLDER), "voice_metadata");
+        String tag = VoicePackageInstaller.readVoiceLocale(metadata);
+        return Locale.forLanguageTag(tag == null ? "km-KH" : tag);
+    }
+
+    static String voiceId(Context context) {
+        File metadata = new File(new File(new File(context.getFilesDir(), "voice"),
+                VOICE_FOLDER), "voice_metadata");
+        String id = VoicePackageInstaller.readVoiceId(metadata);
+        return id == null ? VOICE_ID : id;
+    }
+
     static boolean isAvailable(Context context) {
         if (ready && controller != null && controller.isInitialized()) return true;
         File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
