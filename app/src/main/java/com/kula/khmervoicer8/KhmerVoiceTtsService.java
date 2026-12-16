@@ -7,7 +7,8 @@ import android.speech.tts.SynthesisCallback;
 import android.media.AudioFormat;
 import android.speech.tts.Voice;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -43,8 +44,8 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     /** Publish exactly one installed voice: Khmer (Cambodia). */
-    @Override public Set<Voice> onGetVoices() {
-        Set<Voice> voices = new HashSet<>();
+    @Override public List<Voice> onGetVoices() {
+        List<Voice> voices = new ArrayList<>();
         if (KhmerR8Runtime.isAvailable(this)) {
             voices.add(new Voice("Khmer TTS By Kula", new Locale(LANG, COUNTRY),
                     Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
@@ -60,9 +61,10 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         return onIsLanguageAvailable(LANG, COUNTRY, "");
     }
 
-    @Override public boolean onIsValidVoiceName(String voiceName) {
+    @Override public int onIsValidVoiceName(String voiceName) {
         return "Khmer TTS By Kula".equals(voiceName)
-                && KhmerR8Runtime.isAvailable(this);
+                && KhmerR8Runtime.isAvailable(this)
+                ? TextToSpeech.SUCCESS : TextToSpeech.ERROR;
     }
 
     @Override protected void onSynthesizeText(SynthesisRequest request, SynthesisCallback callback) {
