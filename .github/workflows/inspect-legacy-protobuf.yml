@@ -90,7 +90,8 @@ jobs:
           # callback forwarding, and TTS service classes for side-by-side porting.
           for name in GoogleTTSService.java GoogleTTSApplication.java AbstractTtsController.java \
                       apu.java aor.java asf.java apb.java apd.java aqi.java aon.java \
-                      ape.java asb.java apg.java aoz.java arb.java; do
+                      ape.java asb.java apg.java aoz.java arb.java ati.java atg.java apf.java \
+                      bix.java biw.java bjd.java bfw.java bgl.java beh.java; do
             find "$SRC" -type f -name "$name" -print | while IFS= read -r file; do
               rel="${file#"$SRC"/}"
               mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
@@ -107,6 +108,12 @@ jobs:
             done
           ' sh "$SRC" {} +
 
+          echo >> "$REPORT"
+          echo "=== Original text normalization / segmentation implementation ===" >> "$REPORT"
+          grep -R -n -E "class ati|static .* a\\(CharSequence|BreakIterator|SentenceIterator|sentence|token" "$SRC/defpackage" || true
+          echo
+          echo "=== Voice metadata files bundled in source APK ==="
+          unzip -l incoming/khmer-voice-6.5.apk | grep -Ei 'voice_metadata|km-kh|metadata.*pb|voice.*pb' | head -100 || true
           test -s "$REPORT"
           test "$(find legacy-proto-audit/sources -type f | wc -l)" -gt 0
           (cd legacy-proto-audit && zip -qr ../legacy-proto-audit.zip .)
