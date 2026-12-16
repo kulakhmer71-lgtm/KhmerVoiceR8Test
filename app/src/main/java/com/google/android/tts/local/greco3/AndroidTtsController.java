@@ -13,7 +13,7 @@ import java.util.Arrays;
 
 /**
  * Android implementation of the legacy controller's library/logging hooks.
- * Loads the original Khmer Voice 6.5 ARM32 library only in a 32-bit ARM process.
+ * Android selects the matching ABI library from jniLibs for this process.
  */
 public final class AndroidTtsController extends AbstractTtsController {
     private static final String TAG = "AndroidTtsController";
@@ -30,27 +30,45 @@ public final class AndroidTtsController extends AbstractTtsController {
 
     @Override public synchronized boolean loadJni() {
         if (loaded) return true;
-        if (Process.is64Bit()) {
-            logError("tts", "Legacy Khmer Voice 6.5 engine is ARM32-only; current app process is 64-bit.");
-            return false;
-        }
-        boolean hasArm32Abi = false;
-        for (String abi : Build.SUPPORTED_32_BIT_ABIS) {
-            if ("armeabi-v7a".equals(abi)) {
-                hasArm32Abi = true;
-                break;
+
+        final boolean is64Bit = Process.is64Bit();
+        final String library;
+        if (is64Bit) {
+            boolean hasArm64Abi = false;
+            for (String abi : Build.SUPPORTED_64_BIT_ABIS) {
+                if ("arm64-v8a".equals(abi)) {
+                    hasArm64Abi = true;
+                    break;
+                }
             }
-        }
-        if (!hasArm32Abi) {
-            logError("tts", "This Android system does not advertise armeabi-v7a 32-bit support.");
-            return false;
+            if (!hasArm64Abi) {
+                logError("tts", "64-bit process does not advertise arm64-v8a support.");
+                return false;
+            }
+            // The ARM64 build uses the same JNI soname. Android resolves it
+            // from lib/arm64-v8a/; ARM32 devices resolve the 32-bit copy.
+            library = "tts_android";
+        } else {
+            boolean hasArm32Abi = false;
+            for (String abi : Build.SUPPORTED_32_BIT_ABIS) {
+                if ("armeabi-v7a".equals(abi)) {
+                    hasArm32Abi = true;
+                    break;
+                }
+            }
+            if (!hasArm32Abi) {
+                logError("tts", "32-bit process does not advertise armeabi-v7a support.");
+                return false;
+            }
+            library = hasNeon() ? "tts_android_neon" : "tts_android";
         }
 
-        String library = hasNeon() ? "tts_android_neon" : "tts_android";
         try {
             System.loadLibrary(library);
             loaded = true;
-            logInfo("tts", "Loaded " + library + " in 32-bit ARM process");
+            logInfo("tts", "Loaded " + library + " in "
+                    + (is64Bit ? "64-bit arm64-v8a" : "32-bit armeabi-v7a")
+                    + " process");
             return true;
         } catch (LinkageError | SecurityException error) {
             logError("tts", "Unable to load " + library + ": " + error.getMessage());
