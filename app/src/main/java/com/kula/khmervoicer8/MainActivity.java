@@ -297,8 +297,6 @@ public class MainActivity extends Activity {
                 speedLabel.setText(tx("ល្បឿនអាន៖ ", "Reading speed: ") + speedOptions[position]);
                 getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).edit()
                         .putInt("speech_rate_percent", speedValues[position]).apply();
-                if (selfTestTts != null) selfTestTts.setSpeechRate(speechRate);
-                if (exportTts != null) exportTts.setSpeechRate(speechRate);
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
@@ -622,7 +620,6 @@ public class MainActivity extends Activity {
                 show("មិនអាចចាប់ផ្ដើម Khmer TTS By Kula TTS បានទេ។ កូដ៖ " + result);
                 return;
             }
-            selfTestTts.setSpeechRate(speechRate);
             int language = selfTestTts.setLanguage(new Locale("km", "KH"));
             if (language < TextToSpeech.LANG_AVAILABLE) {
                 show("Khmer TTS By Kula មិនទាន់ទទួលភាសា km-KH ទេ។ កូដ៖ " + language);
@@ -646,7 +643,6 @@ public class MainActivity extends Activity {
                 show(tx("មិនអាចចាប់ផ្ដើមម៉ាស៊ីនសំឡេងសម្រាប់បង្កើត WAV បានទេ។","Could not initialize the speech engine for WAV export."));
                 return;
             }
-            exportTts.setSpeechRate(speechRate);
             int language = exportTts.setLanguage(new Locale("km", "KH"));
             exportTtsReady = language >= TextToSpeech.LANG_AVAILABLE;
             if (!exportTtsReady) show(tx("ម៉ាស៊ីនសំឡេងមិនទាន់ទទួលភាសាខ្មែរទេ។","The speech engine does not currently support Khmer."));
