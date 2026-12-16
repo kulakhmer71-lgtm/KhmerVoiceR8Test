@@ -8,12 +8,6 @@ def releaseStorePassword = System.getenv("KEYSTORE_PASSWORD")
 def releaseKeyAlias = System.getenv("KEY_ALIAS")
 def releaseKeyPassword = System.getenv("KEY_PASSWORD")
 
-// Build one selected ABI when requested; otherwise package both architectures.
-def arm32Only = project.findProperty("arm32Only")?.toString() == "true"
-def arm64Only = project.findProperty("arm64Only")?.toString() == "true"
-if (arm32Only && arm64Only) throw new GradleException("Choose only one ABI-only build flag")
-def selectedAbis = arm32Only ? ['armeabi-v7a'] : (arm64Only ? ['arm64-v8a'] : ['arm64-v8a', 'armeabi-v7a'])
-
 android {
     sourceSets {
         main {
@@ -43,7 +37,7 @@ android {
             if (arm32OnlyBuild) {
                 abiFilters 'armeabi-v7a'
             } else {
-                abiFilters(*selectedAbis)
+                abiFilters 'arm64-v8a', 'armeabi-v7a'
             }
         }
 
