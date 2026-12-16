@@ -101,7 +101,7 @@ jobs:
               { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 }
             );
             const oldApks = artifacts.filter(a =>
-              a.name === 'Khmer-TTS-By-Kula-ARM32-test' &&
+              ['Khmer-TTS-By-Kula-ARM32-test', 'KhmerVoiceR8Test-debug-apk'].includes(a.name) &&
               a.workflow_run?.id !== currentRunId
             );
             for (const artifact of oldApks) {
