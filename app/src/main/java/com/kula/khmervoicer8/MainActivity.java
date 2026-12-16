@@ -380,6 +380,30 @@ public class MainActivity extends Activity {
     private String translateStatus(String value) {
         if (!isEnglishUi()) return value;
         String[][] pairs = {
+
+            {"កំពុងផ្ទុក Native Engine និងពិនិត្យ pipeline ក្នុង process ដាច់ដោយឡែក...", "Loading the native engine and checking its pipeline in an isolated process..."},
+            {"មិនអាចផ្ញើសំណើទៅ Native Engine Probe បានទេ៖ ", "Could not send a request to the native engine probe: "},
+            {"Native Engine Probe បានបិទ ឬគាំង។ ដំណាក់កាលចុងក្រោយ៖ ", "Native engine probe stopped or crashed. Last stage: "},
+            {"រកមិនឃើញកំណត់ត្រាការទាញយក។ សូមពិនិត្យ Notification ឬសាកម្ដងទៀត។", "Download record not found. Check notifications or try again."},
+            {"ការទាញយកត្រូវបានផ្អាក។ កូដ៖ ", "Download paused. Code: "},
+            {"កំពុងទាញយក Khmer TTS By Kula៖ ", "Downloading Khmer TTS By Kula: "},
+            {"កំពុងរង់ចាំ Android Download Manager ចាប់ផ្ដើមទាញយក...", "Waiting for Android Download Manager to start..."},
+            {"មិនអាចពិនិត្យស្ថានភាពទាញយក៖ ", "Could not check download status: "},
+            {"តេស្តតំណបរាជ័យ៖ ", "Connection test failed: "},
+            {"មានការទាញយកកំពុងដំណើរការ។ សូមរង់ចាំ...", "A download is already in progress. Please wait..."},
+            {"បានចាប់ផ្ដើមការទាញយក។ កម្មវិធីនឹងបង្ហាញវឌ្ឍនភាព និងលទ្ធផលដោយស្វ័យប្រវត្តិ។", "Download started. Progress and results will appear automatically."},
+            {"ចាប់ផ្ដើមទាញយកមិនបាន៖ ", "Could not start download: "},
+            {"Android Download Manager បរាជ័យ។ Error code: ", "Android Download Manager failed. Error code: "},
+            {"មិនអាចអានលទ្ធផលទាញយក៖ ", "Could not read download result: "},
+            {"ទាញយកចប់ហើយ។ កំពុងពិនិត្យ និងនាំចូល Khmer TTS By Kula...", "Download complete. Validating and importing Khmer TTS By Kula..."},
+            {"ទាញយកបាន ប៉ុន្តែនាំចូលមិនបាន៖ ", "Downloaded, but import failed: "},
+            {"មិនអាចចាប់ផ្ដើម Khmer TTS By Kula TTS បានទេ។ កូដ៖ ", "Could not start Khmer TTS By Kula TTS. Code: "},
+            {"Khmer TTS By Kula មិនទាន់ទទួលភាសា km-KH ទេ។ កូដ៖ ", "Khmer TTS By Kula does not support km-KH yet. Code: "},
+            {"Khmer TTS By Kula មិនអាចចាប់ផ្ដើមអានបានទេ។ កូដ៖ ", "Khmer TTS By Kula could not start speaking. Code: "},
+            {"កំពុងនាំចូលកញ្ចប់សំឡេង...", "Importing voice package..."},
+            {"នាំចូលមិនបាន៖ ", "Import failed: "},
+            {"នាំចូល Khmer TTS By Kula បានជោគជ័យ។", "Khmer TTS By Kula imported successfully."},
+            {"ទាញយក និងនាំចូលបានជោគជ័យ។", "Download and import completed successfully."}
             {"កំពុងពិនិត្យ...", "Checking..."},
             {"កំពុងសាកល្បងតំណ Google R8...", "Testing the Google R8 connection..."},
             {"កំពុងចាប់ផ្ដើមសេវា Khmer TTS By Kula...", "Starting Khmer TTS By Kula..."},
