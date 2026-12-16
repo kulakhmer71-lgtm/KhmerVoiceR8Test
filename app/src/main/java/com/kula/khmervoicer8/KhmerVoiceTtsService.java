@@ -47,6 +47,12 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         return new String[] { LANG, COUNTRY, "" };
     }
 
+    /** Tell Android which voice should be selected for the Khmer (Cambodia) locale. */
+    @Override public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
+        return onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED
+                ? null : "Khmer TTS By Kula";
+    }
+
     /** Publish exactly one voice in this engine: Khmer (Cambodia).
      * Do not gate discovery on data installation; Android must show Khmer
      * in its Text-to-speech language picker so the user can select it first.
