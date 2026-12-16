@@ -320,16 +320,6 @@ public class MainActivity extends Activity {
         runtimeStatus.setTextSize(15);
         runtimeStatus.setText(tx("កំពុងពិនិត្យកញ្ចប់សំឡេង និង Native Runtime...","Checking voice package and native runtime..."));
         content.addView(runtimeStatus);
-        Button refreshRuntime = new Button(this);
-        refreshRuntime.setText(tx("ធ្វើបច្ចុប្បន្នភាពស្ថានភាព Khmer TTS By Kula","Refresh Khmer TTS By Kula status"));
-        refreshRuntime.setOnClickListener(v -> refreshRuntimeStatus());
-        content.addView(refreshRuntime);
-
-        Button checkTtsVoices = new Button(this);
-        checkTtsVoices.setText(tx("ពិនិត្យបញ្ជីភាសាដែល Android ទទួលបាន","Check languages reported to Android"));
-        checkTtsVoices.setOnClickListener(v -> inspectAndroidTtsVoices());
-        content.addView(checkTtsVoices);
-
         Button testVoice = new Button(this);
         testVoice.setText(tx("សាកល្បងគំរូសំឡេងខ្មែរ", "Test Khmer sample voice"));
         testVoice.setContentDescription(tx("ចុចដើម្បីសាកល្បងសំឡេងខ្មែរ", "Tap to play a Khmer voice sample"));
