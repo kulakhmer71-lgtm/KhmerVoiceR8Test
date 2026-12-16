@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private TextToSpeech exportTts;
     private boolean exportTtsReady = false;
     private EditText speechInput;
+    private TextView speedLabel;
+    private float speechRate = 1.0f;
     private File pendingWav;
     private final Handler main = new Handler(Looper.getMainLooper());
     private DownloadManager downloadManager;
@@ -230,6 +232,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        speechRate = getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).getFloat("speech_rate", 1.0f);
         downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         registerDownloadReceiver();
         LinearLayout root = new LinearLayout(this);
@@ -268,6 +271,33 @@ public class MainActivity extends Activity {
         systemLanguage.setText(tx("ប្រើភាសាតាមប្រព័ន្ធទូរស័ព្ទ","Follow phone language"));
         systemLanguage.setOnClickListener(v -> chooseAppLanguage("system"));
         content.addView(systemLanguage);
+
+        TextView speedTitle = new TextView(this);
+        speedTitle.setText(tx("ល្បឿនអានសំឡេង","Speech reading speed"));
+        speedTitle.setTextSize(18);
+        content.addView(speedTitle);
+        speedLabel = new TextView(this);
+        speedLabel.setContentDescription(tx("តម្លៃល្បឿនអាន","Reading speed value"));
+        content.addView(speedLabel);
+        android.widget.SeekBar speedControl = new android.widget.SeekBar(this);
+        speedControl.setMax(150);
+        speedControl.setProgress(Math.max(0, Math.min(150, Math.round((speechRate - 0.5f) * 100f))));
+        speedControl.setContentDescription(tx("បន្ថយ ឬបង្កើនល្បឿនអាន ពីពាក់កណ្ដាលដល់ពីរដង","Decrease or increase speech speed from half to double speed"));
+        speedControl.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                speechRate = 0.5f + progress / 100.0f;
+                speedLabel.setText(String.format(Locale.US, tx("ល្បឿនអាន៖ %.2fx","Reading speed: %.2fx"), speechRate));
+                if (fromUser) {
+                    getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).edit().putFloat("speech_rate", speechRate).apply();
+                    if (selfTestTts != null) selfTestTts.setSpeechRate(speechRate);
+                    if (exportTts != null) exportTts.setSpeechRate(speechRate);
+                }
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) { }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) { }
+        });
+        content.addView(speedControl);
+
         Button connect = new Button(this);
         connect.setText(tx("១. សាកល្បងការតភ្ជាប់ម៉ាស៊ីនមេ Google","1. Test Google server connection"));
         connect.setOnClickListener(v -> testConnection());
@@ -586,6 +616,7 @@ public class MainActivity extends Activity {
                 show("មិនអាចចាប់ផ្ដើម Khmer TTS By Kula TTS បានទេ។ កូដ៖ " + result);
                 return;
             }
+            selfTestTts.setSpeechRate(speechRate);
             int language = selfTestTts.setLanguage(new Locale("km", "KH"));
             if (language < TextToSpeech.LANG_AVAILABLE) {
                 show("Khmer TTS By Kula មិនទាន់ទទួលភាសា km-KH ទេ។ កូដ៖ " + language);
@@ -609,6 +640,7 @@ public class MainActivity extends Activity {
                 show(tx("មិនអាចចាប់ផ្ដើមម៉ាស៊ីនសំឡេងសម្រាប់បង្កើត WAV បានទេ។","Could not initialize the speech engine for WAV export."));
                 return;
             }
+            exportTts.setSpeechRate(speechRate);
             int language = exportTts.setLanguage(new Locale("km", "KH"));
             exportTtsReady = language >= TextToSpeech.LANG_AVAILABLE;
             if (!exportTtsReady) show(tx("ម៉ាស៊ីនសំឡេងមិនទាន់ទទួលភាសាខ្មែរទេ។","The speech engine does not currently support Khmer."));
