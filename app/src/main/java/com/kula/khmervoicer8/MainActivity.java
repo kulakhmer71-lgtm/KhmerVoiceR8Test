@@ -22,11 +22,12 @@ import android.database.Cursor;
 import android.os.Environment;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.core.content.ContextCompat;
+import android.speech.tts.TextToSpeech;
+import java.util.Locale;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -40,8 +41,7 @@ public class MainActivity extends Activity {
     private static final String VOICE_URL = "https://dl.google.com/edgedl/android/tts/v15/km-kh-x-khm-r8.zvoice";
     private TextView status;
     private TextView runtimeStatus;
-    private EditText googleText;
-    private GoogleTtsBridge googleTtsBridge;
+    private TextToSpeech selfTestTts;
     private final Handler main = new Handler(Looper.getMainLooper());
     private DownloadManager downloadManager;
     private long activeDownloadId = -1L;
@@ -228,7 +228,8 @@ public class MainActivity extends Activity {
         });
         content.addView(choose);
         Button voiceTest = new Button(this);
-        voiceTest.setText("៤. ពិនិត្យ Native Engine និង R8 Pipeline (ដំណាក់កាល ១)");
+        voiceTest.setText("៤. សាកល្បងសំឡេង Khmer Voice R8");
+        voiceTest.setContentDescription("សាកល្បងឱ្យ Khmer Voice R8 អានប្រយោគខ្មែរ");
         voiceTest.setOnClickListener(v -> testKhmerVoice());
         content.addView(voiceTest);
         status = new TextView(this);
@@ -249,22 +250,8 @@ public class MainActivity extends Activity {
         refreshRuntime.setOnClickListener(v -> refreshRuntimeStatus());
         content.addView(refreshRuntime);
 
-        googleTtsBridge = new GoogleTtsBridge(this);
-        TextView googleTitle = new TextView(this);
-        googleTitle.setText("\nសាកល្បង Google TTS របស់ទូរស័ព្ទ (ដាច់ដោយឡែកពី KHM R8)");
-        googleTitle.setTextSize(19);
-        content.addView(googleTitle);
-        googleText = new EditText(this);
-        googleText.setText("សួស្តី ខ្ញុំស្រឡាញ់ភាសាខ្មែរ។");
-        googleText.setHint("បញ្ចូលអត្ថបទខ្មែរដែលចង់ឱ្យអាន");
-        content.addView(googleText);
-        Button googleTest = new Button(this);
-        googleTest.setText("៥. សាកល្បង Google TTS របស់ទូរស័ព្ទ (មិនមែន KHM R8)");
-        googleTest.setOnClickListener(v -> googleTtsBridge.speakKhmer(
-                googleText.getText().toString(), this::show));
-        content.addView(googleTest);
         TextView note = new TextView(this);
-        note.setText("\nចំណាំ៖ ប៊ូតុងលេខ ៤ សាកតែការផ្ទុក Native Engine និង R8 Pipeline ក្នុង process ដាច់ដោយឡែក ដើម្បីកុំឱ្យការគាំង native បិទកម្មវិធីមេ។ វាមិនទាន់បង្កើតសំឡេង PCM ទេ។ ប៊ូតុងលេខ ៥ ប្រើ Google TTS របស់ទូរស័ព្ទដាច់ដោយឡែក មិនមែន KHM R8 ទេ។");
+        note.setText("\nចំណាំ៖ ប៊ូតុងលេខ ៤ ប្រើសេវា Android Text-to-Speech របស់ Khmer Voice R8 ដើម្បីសាកសំឡេងខ្មែរពិតៗ។");
         note.setTextSize(14);
         content.addView(note);
         scroll.addView(content);
@@ -447,22 +434,31 @@ public class MainActivity extends Activity {
     }
 
     private void testKhmerVoice() {
-        KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(this);
-        if (!runtime.modelPresent) {
-            show("មិនទាន់មានទិន្នន័យ Khmer R8 ត្រឹមត្រូវទេ៖ " + runtime.detail);
-            return;
+        show("កំពុងចាប់ផ្ដើមសេវា Khmer Voice R8...");
+        if (selfTestTts != null) {
+            selfTestTts.stop();
+            selfTestTts.shutdown();
+            selfTestTts = null;
         }
-        if (engineProbeBound) {
-            show("ការពិនិត្យ Native Engine កំពុងដំណើរការ។ សូមរង់ចាំ...");
-            return;
-        }
-        Intent intent = new Intent(this, LegacyEngineProbeService.class);
-        engineProbeBound = bindService(intent, engineProbeConnection, Context.BIND_AUTO_CREATE);
-        if (!engineProbeBound) {
-            show("មិនអាចចាប់ផ្ដើម Native Engine Probe ដាច់ដោយឡែកបានទេ។");
-        } else {
-            show("បានចាប់ផ្ដើមការពិនិត្យ Native Engine ដាច់ដោយឡែក។ វានឹងពិនិត្យ Library និង R8 Pipeline ប៉ុណ្ណោះ មិនទាន់បង្កើតសំឡេងទេ។");
-        }
+        selfTestTts = new TextToSpeech(this, result -> {
+            if (selfTestTts == null) return;
+            if (result != TextToSpeech.SUCCESS) {
+                show("មិនអាចចាប់ផ្ដើម Khmer Voice R8 TTS បានទេ។ កូដ៖ " + result);
+                return;
+            }
+            int language = selfTestTts.setLanguage(new Locale("km", "KH"));
+            if (language < TextToSpeech.LANG_AVAILABLE) {
+                show("Khmer Voice R8 មិនទាន់ទទួលភាសា km-KH ទេ។ កូដ៖ " + language);
+                return;
+            }
+            int spoken = selfTestTts.speak("សួស្តី។ នេះជាការសាកល្បងសំឡេងខ្មែររបស់ Khmer Voice R8។",
+                    TextToSpeech.QUEUE_FLUSH, null, "khm-r8-self-test");
+            if (spoken == TextToSpeech.SUCCESS) {
+                show("បានផ្ញើប្រយោគសាកល្បងទៅ Khmer Voice R8។");
+            } else {
+                show("Khmer Voice R8 មិនអាចចាប់ផ្ដើមអានបានទេ។ កូដ៖ " + spoken);
+            }
+        }, getPackageName());
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -504,7 +500,11 @@ public class MainActivity extends Activity {
             try { unbindService(engineProbeConnection); } catch (IllegalArgumentException ignored) {}
             engineProbeBound = false;
         }
-        if (googleTtsBridge != null) googleTtsBridge.shutdown();
+        if (selfTestTts != null) {
+            selfTestTts.stop();
+            selfTestTts.shutdown();
+            selfTestTts = null;
+        }
         super.onDestroy();
     }
 }
