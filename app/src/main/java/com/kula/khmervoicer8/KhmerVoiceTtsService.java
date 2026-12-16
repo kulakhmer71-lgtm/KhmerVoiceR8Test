@@ -148,7 +148,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
         int appRatePercent = readAppSpeechRatePercent();
         int systemRatePercent = Math.max(10, request.getSpeechRate());
-        int combinedRatePercent = Math.max(20, Math.min(500,
+        int combinedRatePercent = Math.max(20, Math.min(400,
                 (systemRatePercent * appRatePercent) / 100));
         // This is the same curve used by the original Khmer Voice 6.5
         // controller (cb.a(speechRate)). Pass speed to native bjd.field3
@@ -189,11 +189,11 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     private static float legacySpeechRateFactor(int ratePercent) {
-        float rate = Math.max(20.0f, Math.min(500.0f, ratePercent));
+        float rate = Math.max(20.0f, Math.min(400.0f, ratePercent));
         if (rate >= 100.0f) {
-            // Keep the native parameter in its safe 0.25..1.0 range while
-            // extending the user's selectable scale from 400% to 500%.
-            return 1.0f - (((rate - 100.0f) / 400.0f) * 0.75f);
+            // Match the original Khmer Voice 6.5 native curve exactly:
+            // 100% = 1.0 and 400% = 0.25 (native engine maximum).
+            return 1.0f - (((rate - 100.0f) / 300.0f) * 0.75f);
         }
         return 2.0f - ((rate - 20.0f) / 80.0f);
     }
