@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.text.BreakIterator;
+import java.util.Locale;
+import android.util.Log;
 
 /**
  * KHM R8 runtime bridge shared by Android's TextToSpeechService.
@@ -115,36 +118,41 @@ final class KhmerR8Runtime {
         } catch (IOException | RuntimeException error) {
             lastError = "KHM R8 synthesis failed: " + error.getClass().getSimpleName()
                     + (error.getMessage() == null ? "" : " - " + error.getMessage());
+            Log.e("KhmerR8Runtime", lastError, error);
             return null;
         }
     }
 
-    /** Split only at safe text boundaries while preserving every original character. */
+    /**
+     * Split long requests at Khmer line boundaries first, then Unicode grapheme
+     * boundaries. Never split a Khmer base character from its combining marks.
+     */
     private static List<String> splitForNativeSynthesis(String text, int maxChars) {
         List<String> pieces = new ArrayList<>();
+        Locale khmer = Locale.forLanguageTag("km-KH");
+        BreakIterator line = BreakIterator.getLineInstance(khmer);
+        BreakIterator grapheme = BreakIterator.getCharacterInstance(khmer);
+        line.setText(text);
+        grapheme.setText(text);
+
         int start = 0;
         while (start < text.length()) {
-            int end = Math.min(text.length(), start + maxChars);
-            if (end < text.length()) {
-                int preferred = -1;
-                int lowerBound = start + Math.max(40, maxChars / 2);
-                for (int i = end - 1; i >= lowerBound; i--) {
-                    char c = text.charAt(i);
-                    if (Character.isWhitespace(c) || c == '។' || c == '៕'
-                            || c == ',' || c == ';' || c == '!' || c == '?'
-                            || c == '៖') {
-                        preferred = i + 1;
-                        break;
-                    }
-                }
-                if (preferred > start) end = preferred;
-                if (end < text.length() && end > start
-                        && Character.isHighSurrogate(text.charAt(end - 1))
-                        && Character.isLowSurrogate(text.charAt(end))) {
-                    end--;
+            int target = Math.min(text.length(), start + maxChars);
+            int end = target;
+            if (target < text.length()) {
+                int lineEnd = line.preceding(target + 1);
+                int minimumUseful = start + Math.max(24, maxChars / 3);
+                if (lineEnd > start && lineEnd >= minimumUseful) {
+                    end = lineEnd;
+                } else {
+                    int graphemeEnd = grapheme.preceding(target + 1);
+                    if (graphemeEnd > start) end = graphemeEnd;
+                    else end = grapheme.following(start);
                 }
             }
-            if (end <= start) end = Math.min(text.length(), start + maxChars);
+            if (end <= start || end > text.length()) {
+                throw new IllegalStateException("Could not find a safe Unicode text boundary");
+            }
             pieces.add(text.substring(start, end));
             start = end;
         }
