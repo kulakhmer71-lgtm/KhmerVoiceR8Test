@@ -52,9 +52,9 @@ jobs:
           unzip -q "$ZIP" -d /tmp/arm64-candidate
           echo "Candidate archive contents:"
           find /tmp/arm64-candidate -type f -maxdepth 5 -printf '%p %s bytes\\n'
-          CANDIDATE="$(find /tmp/arm64-candidate -type f -name 'libgoogle_speech_sbg_tts_jni.so' -print -quit)"
+          CANDIDATE="$(find /tmp/arm64-candidate -type f \( -path '*/lib/arm64-v8a/libtts_android.so' -o -name 'libgoogle_speech_sbg_tts_jni.so' \) -print -quit)"
           if [ -z "$CANDIDATE" ]; then
-            echo "Required ARM64 JNI library libgoogle_speech_sbg_tts_jni.so was not found."
+            echo "Required ARM64 library was not found (expected lib/arm64-v8a/libtts_android.so)."
             exit 1
           fi
           file "$CANDIDATE"
