@@ -271,8 +271,8 @@ public class MainActivity extends Activity {
         speedLabel = new TextView(this);
         speedLabel.setContentDescription(tx("តម្លៃល្បឿនអាន","Reading speed value"));
         content.addView(speedLabel);
-        String[] speedOptions = {"50%", "75%", "100%", "125%", "150%", "175%", "200%", "250%", "300%", "350%", "400%", "450%", "500%"};
-        int[] speedValues = {50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500};
+        String[] speedOptions = {"50%", "75%", "100%", "125%", "150%", "175%", "200%", "250%", "300%", "350%", "400%"};
+        int[] speedValues = {50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400};
         android.widget.Spinner speedPicker = new android.widget.Spinner(this);
         android.widget.ArrayAdapter<String> speedAdapter = new android.widget.ArrayAdapter<>(
                 this, android.R.layout.simple_spinner_item, speedOptions);
