@@ -417,6 +417,7 @@ public class MainActivity extends Activity {
         // The instance is captured through the field below by using a local holder.
     }
 
+    // This screen reports package files only; native loading is isolated to the TTS/probe process.
     private void refreshRuntimeStatus() {
         if (runtimeStatus == null) return;
         main.post(() -> {
