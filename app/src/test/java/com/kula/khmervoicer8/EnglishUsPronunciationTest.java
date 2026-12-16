@@ -27,11 +27,10 @@ public class EnglishUsPronunciationTest {
         assertTrue(result.contains("ជី ភី អេស"));
     }
 
-    @Test public void ordinaryUnknownUppercaseWordIsNotAutomaticallySpelled() {
+    @Test public void knownUppercaseWordUsesReviewedPronunciationInsteadOfLetterNames() {
         String result = EnglishUsPronunciation.prepare("WELCOME");
         assertFalse(result.contains("ដាប់បលយូ"));
-        assertFalse(result.contains("អែល"));
-        assertTrue(result.contains("WELCOME"));
+        assertTrue(result.contains("វែលខឹម"));
     }
 
     @Test public void mixedKhmerAndEnglishKeepsKhmerText() {
