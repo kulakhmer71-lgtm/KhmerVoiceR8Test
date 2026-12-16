@@ -45,6 +45,11 @@ final class LegacySynthesisProto {
     static byte[] textRequest(String text, float speechRateFactor,
                               float pitchFactor, float gain) {
         if (text == null) throw new IllegalArgumentException("Text is required");
+        // Match the original 6.5 UTF-16 validation: never let UTF-8 encoding
+        // silently replace an unpaired surrogate and alter the spoken request.
+        if (!java.nio.charset.StandardCharsets.UTF_16.newEncoder().canEncode(text)) {
+            throw new IllegalArgumentException("Input contains invalid UTF-16");
+        }
         if (!Float.isFinite(speechRateFactor) || !Float.isFinite(pitchFactor)
                 || !Float.isFinite(gain) || speechRateFactor <= 0
                 || pitchFactor <= 0 || gain <= 0) {
