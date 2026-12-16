@@ -208,6 +208,90 @@ final class VoicePackageInstaller {
         }
     }
 
+    /** Read the actual locale tag stored in the installed KHM voice metadata. */
+    static String readVoiceLocale(File metadata) {
+        if (!isKhmR8Metadata(metadata)) return null;
+        try {
+            byte[] data = new byte[(int) metadata.length()];
+            try (FileInputStream input = new FileInputStream(metadata)) {
+                int offset = 0;
+                while (offset < data.length) {
+                    int count = input.read(data, offset, data.length - offset);
+                    if (count < 0) return null;
+                    offset += count;
+                }
+            }
+            int[] cursor = {0};
+            while (cursor[0] < data.length) {
+                long tag = readVarint(data, cursor);
+                int field = (int) (tag >>> 3);
+                int wire = (int) (tag & 7);
+                if (wire == 2) {
+                    long length = readVarint(data, cursor);
+                    if (length < 0 || length > data.length - cursor[0]) return null;
+                    int size = (int) length;
+                    String value = new String(data, cursor[0], size,
+                            java.nio.charset.StandardCharsets.UTF_8);
+                    cursor[0] += size;
+                    if (field == 14) return value;
+                } else if (wire == 0) {
+                    readVarint(data, cursor);
+                } else if (wire == 1) {
+                    cursor[0] = checkedAdvance(cursor[0], 8, data.length);
+                } else if (wire == 5) {
+                    cursor[0] = checkedAdvance(cursor[0], 4, data.length);
+                } else {
+                    return null;
+                }
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    /** Read the actual voice ID stored in the installed KHM voice metadata. */
+    static String readVoiceId(File metadata) {
+        if (!isKhmR8Metadata(metadata)) return null;
+        try {
+            byte[] data = new byte[(int) metadata.length()];
+            try (FileInputStream input = new FileInputStream(metadata)) {
+                int offset = 0;
+                while (offset < data.length) {
+                    int count = input.read(data, offset, data.length - offset);
+                    if (count < 0) return null;
+                    offset += count;
+                }
+            }
+            int[] cursor = {0};
+            while (cursor[0] < data.length) {
+                long tag = readVarint(data, cursor);
+                int field = (int) (tag >>> 3);
+                int wire = (int) (tag & 7);
+                if (wire == 2) {
+                    long length = readVarint(data, cursor);
+                    if (length < 0 || length > data.length - cursor[0]) return null;
+                    int size = (int) length;
+                    String value = new String(data, cursor[0], size,
+                            java.nio.charset.StandardCharsets.UTF_8);
+                    cursor[0] += size;
+                    if (field == 9) return value;
+                } else if (wire == 0) {
+                    readVarint(data, cursor);
+                } else if (wire == 1) {
+                    cursor[0] = checkedAdvance(cursor[0], 8, data.length);
+                } else if (wire == 5) {
+                    cursor[0] = checkedAdvance(cursor[0], 4, data.length);
+                } else {
+                    return null;
+                }
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
+        return null;
+    }
+
     private static long readVarint(byte[] data, int[] cursor) {
         long value = 0;
         int shift = 0;
