@@ -101,6 +101,12 @@ final class KhmerR8Runtime {
      * sentence-sized requests, then forward each completed native PCM segment
      * immediately instead of waiting for the whole paragraph to synthesize.
      */
+    /**
+     * Mirrors Khmer Voice 6.5: split at locale sentence boundaries, create one
+     * buffered native session per sentence, and forward every PCM response
+     * immediately. Empty intermediate response messages do not discard later
+     * sentences.
+     */
     static boolean synthesizeStreaming(String text, Context context, float speechRateFactor,
                                        float pitchFactor, PcmConsumer consumer) {
         if (text == null || text.trim().isEmpty() || consumer == null) return false;
@@ -110,17 +116,26 @@ final class KhmerR8Runtime {
         File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
                 VOICE_FOLDER), "hmm");
         try {
-            List<String> pieces = splitForNativeSynthesis(text, 180);
+            List<String> pieces = splitForNativeSynthesis(text);
+            final boolean[] producedAudio = {false};
             for (int i = 0; i < pieces.size(); i++) {
                 if (stopRequested) return false;
-                byte[] pcm = LegacyTtsSynthesizer.synthesize(active, hmm, pieces.get(i), null,
-                        speechRateFactor, pitchFactor, 1.0f);
-                if (stopRequested) return false;
-                if (pcm == null || pcm.length == 0 || (pcm.length & 1) != 0) {
-                    throw new IOException("Native synthesis returned invalid PCM for sentence "
-                            + (i + 1) + "/" + pieces.size());
+                final int pieceNumber = i + 1;
+                boolean completed = LegacyTtsSynthesizer.synthesizeStreaming(
+                        active, hmm, pieces.get(i), null, speechRateFactor, pitchFactor, 1.0f,
+                        () -> stopRequested, pcm -> {
+                            if (stopRequested) return false;
+                            producedAudio[0] = true;
+                            return consumer.onPcm(pcm);
+                        });
+                if (!completed) {
+                    if (stopRequested) return false;
+                    throw new IOException("Native sentence session did not complete: "
+                            + pieceNumber + "/" + pieces.size());
                 }
-                if (!consumer.onPcm(pcm)) return false;
+            }
+            if (!producedAudio[0]) {
+                throw new IOException("Native engine completed all sentence sessions without PCM audio");
             }
             lastError = "";
             return true;
@@ -139,10 +154,7 @@ final class KhmerR8Runtime {
         try {
             File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
                     VOICE_FOLDER), "hmm");
-            // Keep each native request modest. Long paragraphs can exceed the
-            // legacy engine's comfortable request window and cause audible
-            // pauses/failures. Join consecutive PCM pieces before playback.
-            List<String> pieces = splitForNativeSynthesis(text, 160);
+            List<String> pieces = splitForNativeSynthesis(text);
             ByteArrayOutputStream joined = new ByteArrayOutputStream();
             for (int i = 0; i < pieces.size(); i++) {
                 byte[] part = LegacyTtsSynthesizer.synthesize(active, hmm,
@@ -166,59 +178,23 @@ final class KhmerR8Runtime {
     }
 
     /**
-     * Split long requests at Khmer line boundaries first, then Unicode grapheme
-     * boundaries. Never split a Khmer base character from its combining marks.
+     * The original ati pipeline uses a locale-specific sentence BreakIterator
+     * before calling the buffered JNI synthesizer. Do not impose an unrelated
+     * 160/180-character cut that can split a natural Khmer phrase.
      */
-    private static List<String> splitForNativeSynthesis(String text, int maxChars) {
+    private static List<String> splitForNativeSynthesis(String text) {
         List<String> pieces = new ArrayList<>();
         Locale khmer = Locale.forLanguageTag("km-KH");
         BreakIterator sentence = BreakIterator.getSentenceInstance(khmer);
-        BreakIterator line = BreakIterator.getLineInstance(khmer);
-        BreakIterator grapheme = BreakIterator.getCharacterInstance(khmer);
-
-        // The original 6.5 engine first converts plain text into sentence units.
-        // Keep that behavior; only fall back to shorter line/grapheme chunks when
-        // a single sentence is too long for a safe legacy JNI request.
         sentence.setText(text);
         int sentenceStart = sentence.first();
         for (int sentenceEnd = sentence.next(); sentenceEnd != BreakIterator.DONE;
                 sentenceStart = sentenceEnd, sentenceEnd = sentence.next()) {
-            appendBoundedKhmerText(text.substring(sentenceStart, sentenceEnd),
-                    maxChars, khmer, line, grapheme, pieces);
-        }
-        if (pieces.isEmpty() && !text.isEmpty()) {
-            appendBoundedKhmerText(text, maxChars, khmer, line, grapheme, pieces);
-        }
-        return pieces;
-    }
-
-    private static void appendBoundedKhmerText(String text, int maxChars, Locale khmer,
-            BreakIterator line, BreakIterator grapheme, List<String> pieces) {
-        if (text == null || text.isEmpty()) return;
-        int start = 0;
-        while (start < text.length()) {
-            int target = Math.min(text.length(), start + maxChars);
-            int end = target;
-            if (target < text.length()) {
-                line.setText(text);
-                int lineEnd = line.preceding(target + 1);
-                int minimumUseful = start + Math.max(24, maxChars / 3);
-                if (lineEnd > start && lineEnd >= minimumUseful) {
-                    end = lineEnd;
-                } else {
-                    grapheme.setText(text);
-                    int graphemeEnd = grapheme.preceding(target + 1);
-                    if (graphemeEnd > start) end = graphemeEnd;
-                    else end = grapheme.following(start);
-                }
-            }
-            if (end <= start || end > text.length()) {
-                throw new IllegalStateException("Could not find a safe Unicode text boundary");
-            }
-            String piece = text.substring(start, end);
+            String piece = text.substring(sentenceStart, sentenceEnd);
             if (!piece.trim().isEmpty()) pieces.add(piece);
-            start = end;
         }
+        if (pieces.isEmpty() && !text.trim().isEmpty()) pieces.add(text);
+        return pieces;
     }
 
     static String lastError() {
