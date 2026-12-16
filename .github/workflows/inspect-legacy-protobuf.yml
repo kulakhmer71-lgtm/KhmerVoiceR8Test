@@ -91,7 +91,8 @@ jobs:
           for name in GoogleTTSService.java GoogleTTSApplication.java AbstractTtsController.java \
                       apu.java aor.java asf.java apb.java apd.java aqi.java aon.java \
                       ape.java asb.java apg.java aoz.java arb.java ati.java atg.java apf.java \
-                      bix.java biw.java bjd.java bfw.java bgl.java beh.java; do
+                      bix.java biw.java bjd.java bfw.java bgl.java beh.java atj.java atm.java \
+                      ath.java atf.java atd.java aoq.java bir.java cb.java; do
             find "$SRC" -type f -name "$name" -print | while IFS= read -r file; do
               rel="${file#"$SRC"/}"
               mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
@@ -109,6 +110,9 @@ jobs:
           ' sh "$SRC" {} +
 
           echo >> "$REPORT"
+          echo "=== Original speech-rate conversion and text-normalization call chain ===" >> "$REPORT"
+          grep -R -n -E "static float a\\(int|static .* a\\(int|speechRate|BreakIterator|class atj|class atm|class ath" "$SRC/defpackage" || true
+          echo
           echo "=== Original text normalization / segmentation implementation ===" >> "$REPORT"
           grep -R -n -E "class ati|static .* a\\(CharSequence|BreakIterator|SentenceIterator|sentence|token" "$SRC/defpackage" || true
           echo
