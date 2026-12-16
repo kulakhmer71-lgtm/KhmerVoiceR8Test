@@ -19,11 +19,14 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     @Override public int onIsLanguageAvailable(String lang, String country, String variant) {
-        if (!LANG.equalsIgnoreCase(lang) || !COUNTRY.equalsIgnoreCase(country)) {
+        if (!LANG.equalsIgnoreCase(lang)) return TextToSpeech.LANG_NOT_SUPPORTED;
+        if (country != null && !country.isEmpty()
+                && !COUNTRY.equalsIgnoreCase(country)) {
             return TextToSpeech.LANG_NOT_SUPPORTED;
         }
-        return KhmerR8Runtime.isAvailable(this) ? TextToSpeech.LANG_COUNTRY_AVAILABLE
-                : TextToSpeech.LANG_MISSING_DATA;
+        if (!KhmerR8Runtime.isAvailable(this)) return TextToSpeech.LANG_MISSING_DATA;
+        return (country == null || country.isEmpty())
+                ? TextToSpeech.LANG_AVAILABLE : TextToSpeech.LANG_COUNTRY_AVAILABLE;
     }
 
     @Override public int onLoadLanguage(String lang, String country, String variant) {
