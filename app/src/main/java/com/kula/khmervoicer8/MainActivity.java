@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
 
     @Override protected void attachBaseContext(Context newBase) {
         android.content.SharedPreferences prefs = newBase.getSharedPreferences("khmer_tts_settings", Context.MODE_PRIVATE);
-        String selected = prefs.getString("app_language", "system");
+        String selected = prefs.getString("app_language", "km");
         android.content.res.Configuration config = new android.content.res.Configuration(newBase.getResources().getConfiguration());
         Locale chosen = config.locale == null ? Locale.getDefault() : config.locale;
         if ("km".equals(selected)) chosen = new Locale("km", "KH");
