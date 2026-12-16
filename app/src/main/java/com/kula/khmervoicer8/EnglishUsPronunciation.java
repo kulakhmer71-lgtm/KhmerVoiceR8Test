@@ -36,7 +36,7 @@ final class EnglishUsPronunciation {
         add("can","ខែន"); add("can't","ខែន អត់"); add("could","ខុដ");
         add("day","ដេ"); add("do","ឌូ"); add("does","ដឹស");
         add("did","ឌីដ"); add("for","ហ្វ័រ"); add("from","ហ្វ្រម");
-        add(" get","ហ្គេត"); add("go","ហ្គោ"); add("good","ហ្គុដ");
+        add("get","ហ្គេត"); add("go","ហ្គោ"); add("good","ហ្គុដ");
         add("great","ហ្គ្រេត"); add("had","ហែដ"); add("has","ហែស");
         add("have","ហែវ"); add("he","ហ៊ី"); add("hello","ហេឡូ");
         add("her","ហើរ"); add("here","ហៀរ"); add("hi","ហាយ");
