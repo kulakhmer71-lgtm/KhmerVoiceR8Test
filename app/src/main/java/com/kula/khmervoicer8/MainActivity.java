@@ -591,12 +591,32 @@ public class MainActivity extends Activity {
         }, "khmer-r8-import").start();
     }
 
-    /** Select Khmer through the locale API for reliable playback in this engine. */
+    /**
+     * Select the exact km-KH voice published by this app's own TTS service.
+     * Prefer setVoice() so Android does not silently choose a different voice
+     * for the same locale; retain setLanguage() as a compatibility fallback.
+     */
     private boolean selectKhmerVoice(TextToSpeech tts) {
         if (tts == null) return false;
         try {
-            return tts.setLanguage(new Locale("km", "KH")) >= TextToSpeech.LANG_AVAILABLE;
-        } catch (Exception ignored) {
+            java.util.Set<Voice> voices = tts.getVoices();
+            if (voices != null) {
+                for (Voice voice : voices) {
+                    Locale locale = voice.getLocale();
+                    if (locale != null
+                            && "km".equalsIgnoreCase(locale.getLanguage())
+                            && "KH".equalsIgnoreCase(locale.getCountry())
+                            && "Khmer TTS By Kula".equals(voice.getName())) {
+                        return tts.setVoice(voice) == TextToSpeech.SUCCESS;
+                    }
+                }
+            }
+            int languageResult = tts.setLanguage(new Locale("km", "KH"));
+            return languageResult == TextToSpeech.LANG_AVAILABLE
+                    || languageResult == TextToSpeech.LANG_COUNTRY_AVAILABLE
+                    || languageResult == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE;
+        } catch (Exception error) {
+            show("ជ្រើសរើសសំឡេង km-KH មិនបាន៖ " + error.getClass().getSimpleName());
             return false;
         }
     }
