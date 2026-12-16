@@ -344,7 +344,7 @@ public class MainActivity extends Activity {
     private void refreshRuntimeStatus() {
         if (runtimeStatus == null) return;
         main.post(() -> {
-            if (runtimeStatus != null) runtimeStatus.setText("កំពុងពិនិត្យ...");
+            if (runtimeStatus != null) runtimeStatus.setText(tx("កំពុងពិនិត្យ...","Checking..."));
         });
         new Thread(() -> {
             KhmerR8Runtime.Status runtime = KhmerR8Runtime.inspect(this);
@@ -360,7 +360,7 @@ public class MainActivity extends Activity {
                     : "✗ ម៉ាស៊ីនសំយោគ KHM R8៖ មិនទាន់រួចរាល់\n");
             report.append("ព័ត៌មាន៖ ").append(runtime.detail);
             main.post(() -> {
-                if (runtimeStatus != null) runtimeStatus.setText(report.toString());
+                if (runtimeStatus != null) runtimeStatus.setText(translateStatus(report.toString()));
             });
         }, "khm-r8-status").start();
     }
@@ -376,7 +376,42 @@ public class MainActivity extends Activity {
         receiverRegistered = true;
     }
 
-    private void show(String s) { main.post(() -> { if (status != null) status.setText(tx("ស្ថានភាព៖ ","Status: ") + s); }); }
+    
+    private String translateStatus(String value) {
+        if (!isEnglishUi()) return value;
+        String[][] pairs = {
+            {"កំពុងពិនិត្យ...", "Checking..."},
+            {"កំពុងសាកល្បងតំណ Google R8...", "Testing the Google R8 connection..."},
+            {"កំពុងចាប់ផ្ដើមសេវា Khmer TTS By Kula...", "Starting Khmer TTS By Kula..."},
+            {"សូមបញ្ចូលអត្ថបទខ្មែរជាមុនសិន។", "Please enter Khmer text first."},
+            {"បានផ្ញើប្រយោគសាកល្បងទៅ Khmer TTS By Kula។", "Sent the Khmer test sentence to Khmer TTS By Kula."},
+            {"ទាញយក និងនាំចូលបានជោគជ័យ។", "Download and import completed successfully."},
+            {"បានរក្សាទុកឯកសារសំឡេង WAV រួចរាល់។", "WAV audio file saved successfully."},
+            {"កំពុងបម្លែងអត្ថបទទៅជាសំឡេង WAV...", "Converting text to WAV audio..."},
+            {"ម៉ាស៊ីនសំឡេងខ្មែរមិនទាន់រួចរាល់ទេ។", "The Khmer speech engine is not ready."},
+            {"បង្កើត WAV មិនបាន ឬឯកសារទទេ។", "WAV creation failed or produced an empty file."},
+            {"រក្សាទុក WAV មិនបាន៖ ", "Could not save WAV: "},
+            {"បង្កើត WAV មិនបាន៖ ", "Could not create WAV: "},
+            {"កំពុងពិនិត្យកញ្ចប់សំឡេង និង Native Runtime...", "Checking voice package and native runtime..."},
+            {"ស្ថានភាព៖ រង់ចាំការសាកល្បង", "Status: Waiting for a test"}
+        };
+        String translated = value;
+        for (String[] pair : pairs) translated = translated.replace(pair[0], pair[1]);
+        translated = translated.replace("កញ្ចប់ទិន្នន័យ KHM R8៖ បានដំឡើង និងផ្ទៀងផ្ទាត់", "KHM R8 voice data: installed and verified")
+                .replace("កញ្ចប់ទិន្នន័យ KHM R8៖ មិនទាន់មាន ឬមិនពេញលេញ", "KHM R8 voice data: missing or incomplete")
+                .replace("Native Library៖ បានផ្ទុក", "Native library: loaded")
+                .replace("Native Library៖ មិនអាចផ្ទុកបាន", "Native library: failed to load")
+                .replace("ម៉ាស៊ីនសំយោគ KHM R8៖ មិនទាន់រួចរាល់", "KHM R8 synthesis engine: not ready")
+                .replace("ព័ត៌មាន៖ ", "Details: ");
+        return translated;
+    }
+
+    private void show(String s) {
+        main.post(() -> {
+            if (status != null) status.setText(tx("ស្ថានភាព៖ ", "Status: ") + translateStatus(s));
+        });
+    }
+
 
     private void testConnection() {
         show("កំពុងសាកល្បងតំណ Google R8...");
