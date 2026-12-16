@@ -29,6 +29,7 @@ import android.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
+import android.speech.tts.UtteranceProgressListener;
 import java.util.Locale;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
@@ -334,12 +335,89 @@ public class MainActivity extends Activity {
         checkTtsVoices.setOnClickListener(v -> inspectAndroidTtsVoices());
         content.addView(checkTtsVoices);
 
+        Button testVoice = new Button(this);
+        testVoice.setText(tx("សាកល្បងគំរូសំឡេងខ្មែរ", "Test Khmer sample voice"));
+        testVoice.setContentDescription(tx("ចុចដើម្បីសាកល្បងសំឡេងខ្មែរ", "Tap to play a Khmer voice sample"));
+        testVoice.setOnClickListener(v -> testKhmerSampleVoice());
+        content.addView(testVoice);
+
         scroll.addView(content);
         root.addView(scroll);
         setContentView(root);
         refreshRuntimeStatus();
     }
 
+
+    /** Play a short Khmer phrase through this app's own Android TTS service. */
+    private void testKhmerSampleVoice() {
+        if (selfTestTts != null) {
+            try { selfTestTts.stop(); selfTestTts.shutdown(); } catch (Exception ignored) {}
+            selfTestTts = null;
+        }
+        show(tx("កំពុងចាប់ផ្ដើមសាកល្បងគំរូសំឡេងខ្មែរ...",
+                "Starting the Khmer sample voice test..."));
+        selfTestTts = new TextToSpeech(this, result -> {
+            TextToSpeech engine = selfTestTts;
+            if (engine == null) return;
+            if (result != TextToSpeech.SUCCESS) {
+                show(tx("ចាប់ផ្ដើមម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
+                        "Could not initialize the TTS engine. Code: ") + result);
+                return;
+            }
+            Voice selected = null;
+            try {
+                java.util.Set<Voice> voices = engine.getVoices();
+                if (voices != null) {
+                    for (Voice voice : voices) {
+                        Locale locale = voice.getLocale();
+                        if (locale != null && "km".equalsIgnoreCase(locale.getLanguage())
+                                && "KH".equalsIgnoreCase(locale.getCountry())) {
+                            selected = voice;
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception ignored) { }
+            int languageResult;
+            if (selected != null) {
+                languageResult = engine.setVoice(selected);
+                if (languageResult != TextToSpeech.SUCCESS) {
+                    languageResult = engine.setLanguage(new Locale("km", "KH"));
+                }
+            } else {
+                languageResult = engine.setLanguage(new Locale("km", "KH"));
+            }
+            if (languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+                    || languageResult == TextToSpeech.LANG_MISSING_DATA
+                    || languageResult == TextToSpeech.ERROR) {
+                show(tx("ម៉ាស៊ីន TTS មិនទាន់រាយការណ៍ថាគាំទ្រ km-KH ទេ។ កូដ៖ ",
+                        "The TTS engine does not report km-KH as supported. Code: ")
+                        + languageResult);
+                return;
+            }
+            engine.setSpeechRate(speechRate);
+            engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String utteranceId) {
+                    show(tx("កំពុងអានប្រយោគគំរូខ្មែរ...", "Speaking the Khmer sample..."));
+                }
+                @Override public void onDone(String utteranceId) {
+                    show(tx("ការសាកល្បងគំរូសំឡេងបានបញ្ចប់.",
+                            "Khmer sample voice test finished."));
+                }
+                @Override public void onError(String utteranceId) {
+                    show(tx("ការសាកល្បងសំឡេងមានបញ្ហា។ សូមពិនិត្យស្ថានភាពម៉ាស៊ីន។",
+                            "Sample voice test failed. Check engine status."));
+                }
+            });
+            String sample = "សួស្តី! នេះគឺជាការសាកល្បងសំឡេងខ្មែររបស់កម្មវិធី Khmer TTS By Kula។";
+            int speakResult = engine.speak(sample, TextToSpeech.QUEUE_FLUSH,
+                    (Bundle) null, "khmer_sample_voice_test");
+            if (speakResult != TextToSpeech.SUCCESS) {
+                show(tx("ផ្ញើប្រយោគសាកល្បងទៅម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
+                        "Could not send the sample sentence to TTS. Code: ") + speakResult);
+            }
+        }, getPackageName());
+    }
 
     /**
      * Ask Android's public TextToSpeech client API what voices this package
