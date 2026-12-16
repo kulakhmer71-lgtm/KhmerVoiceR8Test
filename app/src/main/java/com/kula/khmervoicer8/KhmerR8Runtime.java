@@ -150,7 +150,6 @@ final class KhmerR8Runtime {
         }
         return pieces;
     }
-    }
 
     static String lastError() {
         return lastError;
