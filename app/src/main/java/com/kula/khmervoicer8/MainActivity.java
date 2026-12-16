@@ -25,11 +25,7 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.EditText;
-import android.text.InputType;
 import android.app.AlertDialog;
-import android.speech.tts.UtteranceProgressListener;
-import java.io.FileInputStream;
 import androidx.core.content.ContextCompat;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
@@ -46,13 +42,8 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView runtimeStatus;
     private TextToSpeech selfTestTts;
-    private TextToSpeech exportTts;
-    private boolean exportTtsReady = false;
-    private EditText speechInput;
-    private static final String SAMPLE_KHMER_TEXT = "សួស្តី។ នេះជាការសាកល្បងសំឡេងភាសាខ្មែរ។";
     private TextView speedLabel;
     private float speechRate = 1.0f;
-    private File pendingWav;
     private final Handler main = new Handler(Looper.getMainLooper());
     private DownloadManager downloadManager;
     private long activeDownloadId = -1L;
@@ -315,43 +306,6 @@ public class MainActivity extends Activity {
             startActivityForResult(i, 41);
         });
         content.addView(choose);
-        TextView sampleTitle = new TextView(this);
-        sampleTitle.setText(tx("អត្ថបទគំរូសម្រាប់សាកល្បងសំឡេង (មិនមែនអត្ថបទនាំចេញ)", "Sample text for voice testing (not for export)"));
-        sampleTitle.setTextSize(18);
-        content.addView(sampleTitle);
-        TextView sampleText = new TextView(this);
-        sampleText.setText(SAMPLE_KHMER_TEXT);
-        sampleText.setTextSize(17);
-        sampleText.setContentDescription(tx("អត្ថបទគំរូខ្មែរសម្រាប់ស្តាប់សាកល្បង", "Khmer sample text for listening test"));
-        content.addView(sampleText);
-
-        Button voiceTest = new Button(this);
-        voiceTest.setText(tx("ស្តាប់អត្ថបទគំរូ", "Play sample text"));
-        voiceTest.setContentDescription(tx("ចុចដើម្បីស្តាប់សំឡេងអត្ថបទគំរូខ្មែរ", "Play the Khmer sample text"));
-        voiceTest.setOnClickListener(v -> testKhmerVoice());
-        content.addView(voiceTest);
-
-        TextView writeTitle = new TextView(this);
-        writeTitle.setText(tx("អត្ថបទផ្ទាល់ខ្លួនសម្រាប់នាំចេញជា WAV (ដាច់ដោយឡែកពីអត្ថបទគំរូ)","Your own text for WAV export (separate from sample text)"));
-        writeTitle.setTextSize(19);
-        content.addView(writeTitle);
-        speechInput = new EditText(this);
-        speechInput.setHint(tx("សូមវាយអត្ថបទជាភាសាខ្មែរ...","Type Khmer text here..."));
-        speechInput.setContentDescription(tx("ប្រអប់បញ្ចូលអត្ថបទខ្មែរ","Khmer text input"));
-        speechInput.setMinLines(3);
-        speechInput.setMaxLines(7);
-        speechInput.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
-        speechInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        content.addView(speechInput);
-        Button playEnteredText = new Button(this);
-        playEnteredText.setText(tx("ស្តាប់អត្ថបទដែលបានសរសេរ", "Play entered text"));
-        playEnteredText.setContentDescription(tx("ស្តាប់អត្ថបទខ្មែរដែលបានបញ្ចូល មុនរក្សាទុកជា WAV", "Listen to the entered Khmer text before saving it as WAV"));
-        playEnteredText.setOnClickListener(v -> speakEnteredText());
-        content.addView(playEnteredText);
-        Button makeWav = new Button(this);
-        makeWav.setText(tx("បម្លែង និងរក្សាទុកជា WAV","Convert and save as WAV"));
-        makeWav.setOnClickListener(v -> createWavFile());
-        content.addView(makeWav);
         Button about = new Button(this);
         about.setText(tx("អំពីកម្មវិធី","About app"));
         about.setOnClickListener(v -> showAbout());
@@ -383,7 +337,6 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll);
         setContentView(root);
-        initializeExportTts();
         refreshRuntimeStatus();
     }
 
@@ -659,165 +612,10 @@ public class MainActivity extends Activity {
      * Prefer setVoice() so Android does not silently choose a different voice
      * for the same locale; retain setLanguage() as a compatibility fallback.
      */
-    private boolean selectKhmerVoice(TextToSpeech tts) {
-        if (tts == null) return false;
-        try {
-            java.util.Set<Voice> voices = tts.getVoices();
-            if (voices != null) {
-                for (Voice voice : voices) {
-                    Locale locale = voice.getLocale();
-                    if (locale != null
-                            && "km".equalsIgnoreCase(locale.getLanguage())
-                            && "KH".equalsIgnoreCase(locale.getCountry())
-                            && ("km-kh-x-khm".equalsIgnoreCase(voice.getName())
-                                    || "km-KH".equalsIgnoreCase(voice.getName())
-                                    || "Khmer TTS By Kula".equals(voice.getName()))) {
-                        return tts.setVoice(voice) == TextToSpeech.SUCCESS;
-                    }
-                }
-            }
-            int languageResult = tts.setLanguage(new Locale("km", "KH"));
-            return languageResult == TextToSpeech.LANG_AVAILABLE
-                    || languageResult == TextToSpeech.LANG_COUNTRY_AVAILABLE
-                    || languageResult == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE;
-        } catch (Exception error) {
-            show("ជ្រើសរើសសំឡេង km-KH មិនបាន៖ " + error.getClass().getSimpleName());
-            return false;
-        }
-    }
-
-    private void testKhmerVoice() {
-        // Keep the built-in sample short and Khmer-only to isolate synthesis from
-        // long-text/tokenization issues; it uses the same engine path as typed text.
-        speakText(SAMPLE_KHMER_TEXT.trim(), "khm-r8-sample-playback");
-    }
-
-    private void speakEnteredText() {
-        String text = speechInput == null ? "" : speechInput.getText().toString().trim();
-        if (text.isEmpty()) {
-            show(tx("សូមបញ្ចូលអត្ថបទខ្មែរជាមុនសិន។", "Please enter Khmer text first."));
-            return;
-        }
-        speakText(text, "khm-r8-entered-text-playback");
-    }
-
-    private void speakText(String text, String utteranceId) {
-        if (!exportTtsReady || exportTts == null) {
-            show(tx("ម៉ាស៊ីនសំឡេងខ្មែរមិនទាន់រួចរាល់ទេ។ សូមពិនិត្យទិន្នន័យ KHM R8។",
-                    "Khmer speech engine is not ready. Check KHM R8 voice data."));
-            return;
-        }
-        try {
-            exportTts.stop();
-            if (!selectKhmerVoice(exportTts)) {
-                show(tx("មិនអាចជ្រើសរើសភាសាខ្មែរ km-KH បានទេ。",
-                        "Could not select Khmer km-KH."));
-                return;
-            }
-            int result = exportTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
-            if (result == TextToSpeech.SUCCESS) {
-                show(tx("កំពុងអានអត្ថបទជាភាសាខ្មែរ...", "Playing Khmer speech..."));
-            } else {
-                show(tx("ចាប់ផ្ដើមអានមិនបាន។ កូដ៖ ", "Could not start speech. Code: ") + result);
-            }
-        } catch (Exception error) {
-            show(tx("មានបញ្ហាពេលចាក់សំឡេង៖ ", "Playback error: ") + error.getClass().getSimpleName());
-        }
-    }
-
-    private void initializeExportTts() {
-        exportTts = new TextToSpeech(this, result -> {
-            if (result != TextToSpeech.SUCCESS || exportTts == null) {
-                exportTtsReady = false;
-                show(tx("មិនអាចចាប់ផ្ដើមម៉ាស៊ីនសំឡេងសម្រាប់បង្កើត WAV បានទេ។","Could not initialize the speech engine for WAV export."));
-                return;
-            }
-            exportTtsReady = selectKhmerVoice(exportTts);
-            // Report the exact voice catalogue returned by Android for this engine.
-            // This distinguishes an engine registration problem from an OEM Settings cache/display issue.
-            StringBuilder voiceReport = new StringBuilder("TTS voices: ");
-            java.util.Set<Voice> reportedVoices = exportTts.getVoices();
-            if (reportedVoices == null || reportedVoices.isEmpty()) {
-                voiceReport.append("NONE");
-            } else {
-                for (Voice voice : reportedVoices) {
-                    Locale locale = voice.getLocale();
-                    voiceReport.append("[")
-                            .append(voice.getName()).append(" / ")
-                            .append(locale == null ? "no-locale" : locale.toLanguageTag())
-                            .append("] ");
-                }
-            }
-            Voice defaultVoice = exportTts.getDefaultVoice();
-            voiceReport.append(" | default=")
-                    .append(defaultVoice == null ? "NONE" : defaultVoice.getName());
-            voiceReport.append(" | Khmer selected=").append(exportTtsReady);
-            show(voiceReport.toString());
-            if (!exportTtsReady) show(tx("រកមិនឃើញសំឡេង Khmer (Cambodia) សម្រាប់នាំចេញទេ។","Khmer (Cambodia) voice is not available for export."));
-        }, getPackageName());
-        if (exportTts != null) {
-            exportTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override public void onStart(String utteranceId) {
-                    if (!"kula-wav-export".equals(utteranceId)) {
-                        runOnUiThread(() -> show(tx("កំពុងអានអត្ថបទ...", "Reading text...")));
-                    }
-                }
-                @Override public void onDone(String utteranceId) {
-                    runOnUiThread(() -> {
-                        if (!"kula-wav-export".equals(utteranceId)) {
-                            show(tx("អានអត្ថបទចប់ហើយ។", "Finished reading text."));
-                            return;
-                        }
-                        if (pendingWav == null || !pendingWav.isFile() || pendingWav.length() == 0) {
-                            show(tx("បង្កើត WAV មិនបាន ឬឯកសារទទេ។","WAV creation failed or produced an empty file."));
-                            return;
-                        }
-                        Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                        save.addCategory(Intent.CATEGORY_OPENABLE);
-                        save.setType("audio/wav");
-                        save.putExtra(Intent.EXTRA_TITLE, "Khmer-TTS-By-Kula.wav");
-                        startActivityForResult(save, 42);
-                    });
-                }
-                @Override public void onError(String utteranceId) {
-                    runOnUiThread(() -> show(tx("មានបញ្ហាក្នុងការបង្កើត ឬចាក់សំឡេង។","An audio playback or WAV error occurred.")));
-                }
-                @Override public void onError(String utteranceId, int errorCode) {
-                    runOnUiThread(() -> show(tx("ការបង្កើត ឬចាក់សំឡេងបរាជ័យ។ កូដ៖ ","Audio playback or WAV failed. Code: ") + errorCode));
-                }
-            });
-        }
-    }
-
-    private void createWavFile() {
-        String text = speechInput == null ? "" : speechInput.getText().toString().trim();
-        if (text.isEmpty()) {
-            show(tx("សូមបញ្ចូលអត្ថបទខ្មែរជាមុនសិន។","Please enter Khmer text first."));
-            return;
-        }
-        if (!exportTtsReady || exportTts == null) {
-            show(tx("ម៉ាស៊ីនសំឡេងខ្មែរមិនទាន់រួចរាល់ទេ។ សូមពិនិត្យទិន្នន័យ KHM R8 និងសាកម្ដងទៀត។","The Khmer speech engine is not ready. Check the KHM R8 voice data and try again."));
-            return;
-        }
-        try {
-            if (pendingWav != null && pendingWav.exists()) pendingWav.delete();
-            pendingWav = new File(getCacheDir(), "khmer-tts-by-kula.wav");
-            Bundle params = new Bundle();
-            int result = exportTts.synthesizeToFile(text, params, pendingWav, "kula-wav-export");
-            if (result == TextToSpeech.SUCCESS) {
-                show(tx("កំពុងបម្លែងអត្ថបទទៅជាសំឡេង WAV...","Converting text to WAV audio..."));
-            } else {
-                show(tx("មិនអាចចាប់ផ្ដើមបង្កើត WAV បានទេ។","Could not start WAV creation."));
-            }
-        } catch (Exception error) {
-            show(tx("បង្កើត WAV មិនបាន៖ ","Could not create WAV: ") + error.getClass().getSimpleName());
-        }
-    }
-
     private void showAbout() {
         String message = tx(
-                "បង្កើតដោយ៖ Kula\n\nគោលបំណង៖ ជួយជនមានពិការភាពភ្នែក និងអ្នកប្រើប្រាស់ទូទៅ ឱ្យងាយស្រួលស្តាប់អត្ថបទជាភាសាខ្មែរដោយសំឡេងច្បាស់លាស់។\n\nមុខងារ៖ អានអត្ថបទខ្មែរ និងបម្លែងអត្ថបទទៅជាឯកសារសំឡេង WAV ដោយប្រើម៉ាស៊ីនសំឡេង KHM R8។\n\nរក្សាសិទ្ធិគ្រប់យ៉ាង © 2026 Kula។",
-                "Created by: Kula\n\nPurpose: To help people with visual impairments and other users listen to clear Khmer speech more easily.\n\nFeatures: Read Khmer text and convert text into WAV audio using the KHM R8 voice engine.\n\nAll rights reserved © 2026 Kula.");
+                "បង្កើតដោយ៖ Kula\n\nគោលបំណង៖ ផ្ដល់ម៉ាស៊ីនសំឡេងខ្មែរដល់ Android Text-to-Speech ដើម្បីប្រើជាមួយ TalkBack និងកម្មវិធីអានអេក្រង់។\n\nមុខងារ៖ ម៉ាស៊ីនសំឡេង KHM R8 សម្រាប់អានអត្ថបទតាមការហៅរបស់ Android TTS។\n\nរក្សាសិទ្ធិគ្រប់យ៉ាង © 2026 Kula។",
+                "Created by: Kula\n\nPurpose: Provide a Khmer speech engine for Android Text-to-Speech, TalkBack, and screen readers.\n\nFeatures: KHM R8 speech synthesis through Android TTS requests.\n\nAll rights reserved © 2026 Kula.");
         new AlertDialog.Builder(this)
                 .setTitle(tx("អំពីកម្មវិធី Khmer TTS By Kula","About Khmer TTS By Kula"))
                 .setMessage(message + "\n\nTelegram: @Kulaorgan")
@@ -831,27 +629,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 42 && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            Uri destination = data.getData();
-            File source = pendingWav;
-            new Thread(() -> {
-                try (InputStream in = new FileInputStream(source);
-                     java.io.OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
-                    if (in == null || out == null) throw new IllegalStateException("Cannot open selected save location");
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-                    out.flush();
-                    runOnUiThread(() -> show(tx("បានរក្សាទុកឯកសារសំឡេង WAV រួចរាល់។","WAV audio file saved successfully.")));
-                } catch (Exception error) {
-                    runOnUiThread(() -> show(tx("រក្សាទុក WAV មិនបាន៖ ","Could not save WAV: ") + error.getClass().getSimpleName()));
-                } finally {
-                    if (source != null && source.exists()) source.delete();
-                    pendingWav = null;
-                }
-            }, "kula-wav-save").start();
-            return;
-        }
         if (requestCode == 41 && resultCode == RESULT_OK && data != null) {
             Uri uri = data.getData();
             show("កំពុងនាំចូលកញ្ចប់សំឡេង...");
@@ -881,11 +658,6 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (exportTts != null) {
-            exportTts.stop();
-            exportTts.shutdown();
-            exportTts = null;
-        }
         if (receiverRegistered) {
             try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}
             receiverRegistered = false;
