@@ -3,7 +3,6 @@ package com.kula.khmervoicer8;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
-import android.app.DownloadManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -13,20 +12,15 @@ import android.os.Messenger;
 import android.os.RemoteException;
 import android.content.ComponentName;
 import android.content.ServiceConnection;
-import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.net.Uri;
-import android.database.Cursor;
-import android.os.Environment;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.app.AlertDialog;
-import androidx.core.content.ContextCompat;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import android.speech.tts.UtteranceProgressListener;
@@ -45,9 +39,6 @@ public class MainActivity extends Activity {
     private TextView speedLabel;
     private float speechRate = 1.0f;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private DownloadManager downloadManager;
-    private long activeDownloadId = -1L;
-    private boolean receiverRegistered = false;
     private boolean processingDownload = false;
     private Messenger engineProbeMessenger;
     private boolean engineProbeBound = false;
@@ -147,54 +138,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private final Runnable downloadPoll = new Runnable() {
-        @Override public void run() {
-            if (activeDownloadId == -1L || processingDownload) return;
-            DownloadManager.Query query = new DownloadManager.Query().setFilterById(activeDownloadId);
-            try (Cursor cursor = downloadManager.query(query)) {
-                if (cursor == null || !cursor.moveToFirst()) {
-                    activeDownloadId = -1L;
-                    show("រកមិនឃើញកំណត់ត្រាការទាញយក។ សូមពិនិត្យ Notification ឬសាកម្ដងទៀត។");
-                    return;
-                }
-                int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-                int reasonCol = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
-                int downloadedCol = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
-                int totalCol = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
-                int state = cursor.getInt(statusCol);
-                long downloaded = cursor.getLong(downloadedCol);
-                long total = cursor.getLong(totalCol);
-                if (state == DownloadManager.STATUS_SUCCESSFUL || state == DownloadManager.STATUS_FAILED) {
-                    processingDownload = true;
-                    finishVoiceDownload(activeDownloadId);
-                    return;
-                }
-                if (state == DownloadManager.STATUS_PAUSED) {
-                    show("ការទាញយកត្រូវបានផ្អាក។ កូដ៖ " + cursor.getInt(reasonCol));
-                } else if (state == DownloadManager.STATUS_RUNNING) {
-                    String progress = total > 0 ? (downloaded * 100L / total) + "%" : downloaded + " bytes";
-                    show("កំពុងទាញយក Khmer TTS By Kula៖ " + progress + " (" + downloaded + "/" + total + " bytes)");
-                } else {
-                    show("កំពុងរង់ចាំ Android Download Manager ចាប់ផ្ដើមទាញយក...");
-                }
-            } catch (Exception error) {
-                show("មិនអាចពិនិត្យស្ថានភាពទាញយក៖ " + error.getClass().getSimpleName());
-            }
-            if (activeDownloadId != -1L) main.postDelayed(this, 1000L);
-        }
-    };
-
-    private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
-            if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
-            long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
-            if (id != activeDownloadId || processingDownload) return;
-            processingDownload = true;
-            finishVoiceDownload(id);
-        }
-    };
-
-
     @Override protected void attachBaseContext(Context newBase) {
         android.content.SharedPreferences prefs = newBase.getSharedPreferences("khmer_tts_settings", Context.MODE_PRIVATE);
         String selected = prefs.getString("app_language", "km");
@@ -224,8 +167,6 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         speechRate = getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).getInt("speech_rate_percent", 100) / 100.0f;
-        downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-        registerDownloadReceiver();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(24, 24, 24, 24);
@@ -237,7 +178,7 @@ public class MainActivity extends Activity {
         title.setTextSize(25);
         content.addView(title);
         TextView intro = new TextView(this);
-        intro.setText(tx("អាចនាំចូលកញ្ចប់ Khmer TTS By Kula ពីឯកសារក្នុងទូរស័ព្ទ ឬទាញយកតាមប្រព័ន្ធ Android។","Import the Khmer TTS By Kula voice package from your phone or download it using Android."));
+        intro.setText(tx("ទិន្នន័យសំឡេង KHM R8 មាននៅក្នុង APK នេះ ហើយដំឡើងដោយមិនប្រើអ៊ីនធឺណិត។","The KHM R8 voice is included in this APK and installed offline."));
         intro.setTextSize(17);
         content.addView(intro);
 
@@ -492,17 +433,6 @@ public class MainActivity extends Activity {
         }, "khm-r8-status").start();
     }
 
-    private void registerDownloadReceiver() {
-        if (receiverRegistered) return;
-        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-        // DownloadManager sends this completion broadcast from its own package.
-        // EXPORTED is required on Android versions that treat it as an external sender;
-        // the receiver still accepts only the exact active download ID.
-        ContextCompat.registerReceiver(
-                this, downloadReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
-        receiverRegistered = true;
-    }
-
     
     private String translateStatus(String value) {
         if (!isEnglishUi()) return value;
@@ -618,119 +548,6 @@ public class MainActivity extends Activity {
         }, "khm-r8-bundled-install").start();
     }
 
-    private void downloadVoice() {
-        try {
-            if (activeDownloadId != -1L) {
-                show("មានការទាញយកកំពុងដំណើរការ។ សូមរង់ចាំ...");
-                return;
-            }
-            File folder = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-            if (folder == null) throw new IllegalStateException("Android download storage unavailable");
-            File old = new File(folder, "km-kh-x-khm-r8.zvoice");
-            if (old.exists()) old.delete();
-            DownloadManager.Request request = new DownloadManager.Request(Uri.parse(VOICE_URL));
-            request.setTitle("Khmer TTS By Kula");
-            request.setDescription("ទាញយកទិន្នន័យសំឡេង KHM R8");
-            request.setMimeType("application/zip");
-            request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI
-                | DownloadManager.Request.NETWORK_MOBILE);
-            request.setAllowedOverRoaming(false);
-            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS,
-                "km-kh-x-khm-r8.zvoice");
-            activeDownloadId = downloadManager.enqueue(request);
-            show("បានចាប់ផ្ដើមការទាញយក។ កម្មវិធីនឹងបង្ហាញវឌ្ឍនភាព និងលទ្ធផលដោយស្វ័យប្រវត្តិ។");
-            main.removeCallbacks(downloadPoll);
-            main.post(downloadPoll);
-        } catch (Exception e) {
-            activeDownloadId = -1L;
-            show("ចាប់ផ្ដើមទាញយកមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage());
-        }
-    }
-
-    private void finishVoiceDownload(long id) {
-        // Stop polling while the completed archive is copied and validated in the background.
-        main.removeCallbacks(downloadPoll);
-        final String localUri;
-        try (Cursor cursor = downloadManager.query(
-                new DownloadManager.Query().setFilterById(id))) {
-            if (cursor == null || !cursor.moveToFirst()) {
-                throw new IllegalStateException("Download record not found");
-            }
-            int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-            int reasonCol = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
-            int localCol = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
-            int statusValue = cursor.getInt(statusCol);
-            if (statusValue != DownloadManager.STATUS_SUCCESSFUL) {
-                int reason = cursor.getInt(reasonCol);
-                activeDownloadId = -1L;
-                processingDownload = false;
-                show("Android Download Manager បរាជ័យ។ Error code: " + reason
-                    + "។ សូមសាកម្ដងទៀត ឬនាំចូល khm.zip ពីទូរស័ព្ទ។");
-                return;
-            }
-            localUri = cursor.getString(localCol);
-            if (localUri == null) {
-                throw new IllegalStateException("Download Manager returned no local URI");
-            }
-        } catch (Exception e) {
-            activeDownloadId = -1L;
-            processingDownload = false;
-            show("មិនអាចអានលទ្ធផលទាញយក៖ " + e.getClass().getSimpleName()
-                + " - " + e.getMessage());
-            return;
-        }
-
-        show("ទាញយកចប់ហើយ។ កំពុងពិនិត្យ និងនាំចូល Khmer TTS By Kula...");
-        new Thread(() -> {
-            File downloaded = new File(getCacheDir(), "downloaded-khm-r8.zvoice");
-            try {
-                // DownloadManager may expose a content:// URI on modern Android.
-                // Stream it via ContentResolver instead of treating its path as a File.
-                Uri downloadedUri = Uri.parse(localUri);
-                long size = 0L;
-                try (InputStream in = getContentResolver().openInputStream(downloadedUri);
-                     FileOutputStream out = new FileOutputStream(downloaded)) {
-                    if (in == null) {
-                        throw new IllegalStateException("Cannot open Download Manager result URI");
-                    }
-                    byte[] buffer = new byte[16384];
-                    int count;
-                    while ((count = in.read(buffer)) != -1) {
-                        size += count;
-                        if (size > 64L * 1024L * 1024L) {
-                            throw new IllegalArgumentException("Downloaded voice archive exceeds size limit");
-                        }
-                        out.write(buffer, 0, count);
-                    }
-                    out.getFD().sync();
-                }
-                if (size < 1024L) {
-                    throw new IllegalStateException("Downloaded voice file is empty or too small");
-                }
-
-                int files = VoicePackageInstaller.install(downloaded, getFilesDir());
-                final long installedSize = size;
-                main.post(() -> {
-                    activeDownloadId = -1L;
-                    processingDownload = false;
-                    show("ទាញយក និងនាំចូលបានជោគជ័យ។ Files: " + files
-                        + " | " + installedSize + " bytes។");
-                    refreshRuntimeStatus();
-                    if (downloaded.exists()) downloaded.delete();
-                });
-            } catch (Exception e) {
-                final String error = e.getClass().getSimpleName() + " - " + e.getMessage();
-                main.post(() -> {
-                    activeDownloadId = -1L;
-                    processingDownload = false;
-                    show("ទាញយកបាន ប៉ុន្តែនាំចូលមិនបាន៖ " + error);
-                    if (downloaded.exists()) downloaded.delete();
-                });
-            }
-        }, "khmer-r8-import").start();
-    }
-
     /**
      * Select the exact km-KH voice published by this app's own TTS service.
      * Prefer setVoice() so Android does not silently choose a different voice
@@ -782,10 +599,6 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (receiverRegistered) {
-            try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}
-            receiverRegistered = false;
-        }
         if (engineProbeBound) {
             try { unbindService(engineProbeConnection); } catch (IllegalArgumentException ignored) {}
             engineProbeBound = false;
