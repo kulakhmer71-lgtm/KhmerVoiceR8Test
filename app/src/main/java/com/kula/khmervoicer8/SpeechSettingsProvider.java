@@ -26,7 +26,7 @@ public final class SpeechSettingsProvider extends ContentProvider {
                         .getInt("speech_rate_percent", 100);
             }
             Bundle result = new Bundle();
-            result.putInt("speech_rate_percent", Math.max(50, Math.min(200, rate)));
+            result.putInt("speech_rate_percent", Math.max(50, Math.min(500, rate)));
             return result;
         }
         return super.call(method, arg, extras);
