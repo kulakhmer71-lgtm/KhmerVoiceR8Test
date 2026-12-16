@@ -1,10 +1,19 @@
 # Legacy Engine JNI bridge findings
 
-Inspected the supplied APK: `សំឡេងខ្មែរ 6,5_mod(1).apk`.
+## Original APK source inspection
 
-## Verified from DEX and ELF exports
+The original file `incoming/khmer-voice-6.5.apk` was decompiled with JADX in GitHub Actions. The following Java/Dex classes establish the original buffered synthesis contract:
 
-The APK contains `com.google.speech.tts.engine.AbstractTtsController`. Its JNI declarations are:
+- `com.google.speech.tts.engine.AbstractTtsController`
+- `defpackage.bix` and `defpackage.biw` for the synthesis text request
+- `defpackage.bfw` for engine-specific request settings
+- `defpackage.bgl` and `defpackage.beh` for buffered response and PCM data
+- `defpackage.ape` for the actual synthesis loop
+- `defpackage.atj`, `defpackage.ath`, and `defpackage.atg` for construction of plain-text synthesis input
+
+## Verified JNI declarations and lifecycle
+
+The original controller declares these native methods:
 
 - `jniConstruct() -> long`
 - `jniDelete(long) -> void`
@@ -13,22 +22,45 @@ The APK contains `com.google.speech.tts.engine.AbstractTtsController`. Its JNI d
 - `jniSyncReadBuffered(long, long) -> byte[]`
 - `jniSyncFinalizeBuffered(long) -> void`
 
-Both native libraries export the matching JNI symbol names:
+The original Java controller serializes a `bix` message and a `bfw` message, passes both byte arrays to `jniSyncSetupBuffered`, repeatedly calls `jniSyncReadBuffered`, parses each `bgl` response, and calls `jniSyncFinalizeBuffered` after the read loop.
 
-- `libtts_android.so`
-- `libtts_android_neon.so`
+## Verified request message structure
 
-The original Java controller reads the pipeline file as UTF-8 text and calls `jniInit(handle, pipelineText, projectText)`. Buffered setup serializes two protobuf messages to byte arrays, in order, before calling `jniSyncSetupBuffered`. Buffered reads return a serialized protobuf response.
+Plain text is built as one `biw` item in a `bix` request:
 
-## Bridge source added
+- `bix` field 1: repeated `biw` items
+- `biw` field 1: UTF-8 plain text
 
-`app/src/main/java/com/google/speech/tts/engine/AbstractTtsController.java` mirrors the original JNI owner class and verified native method signatures. It is a low-level bridge only.
+The original `ape` synthesis path builds `bfw` as follows:
 
-## Not yet verified / not yet integrated
+- field 2 = `true`
+- field 3 = `512`
+- extension tag `1178638122`: `bhb` field 1 -> `bha` field 1 -> `bjc` field 15 = float `22050.0`
 
-The APK uses obfuscated protobuf message classes for the buffered request and response. The exact schema and the mapping from KHM R8 text to those protobuf messages have not yet been recovered. Therefore the bridge cannot yet generate speech by itself.
+## Verified response message structure
 
-The ARM32 shared libraries must also be present in:
-`app/src/main/jniLibs/armeabi-v7a/`
+The original `ape` loop reads `bgl.c` and terminates when its value is zero. In the serialized `bgl` message, that field is **field 5**, not field 1.
 
-Do not copy or rename ARM32 ELF files into `arm64-v8a`. A real ARM64 build of the engine is required for that ABI.
+- `bgl` field 5: continuation/status integer; zero means terminal response
+- `bgl` field 4: `beh` audio message
+- `beh` field 1: PCM bytes
+- `beh` field 2: sample rate, expected to be 22050 Hz
+
+The original code only forwards PCM from non-terminal responses and validates the audio sample rate before calling Android's synthesis callback.
+
+## Project implementation
+
+`LegacySynthesisProto.java` implements the recovered wire structure. `LegacyTtsSynthesizer.java` now:
+
+1. Encodes the two verified request messages.
+2. Calls buffered JNI setup once.
+3. Reads and decodes bounded response chunks.
+4. Stops only when the original status field 5 is zero.
+5. Collects non-terminal PCM16 chunks at 22050 Hz.
+6. Always finalizes the native buffered session in a `finally` block.
+
+The code includes limits for chunk count and PCM size, and rejects null responses, missing status, odd PCM16 byte counts, wrong sample rate, and empty output.
+
+## Important verification boundary
+
+This is source-level protocol recovery and host-side codec testing. It does not yet prove that the native library can initialize the KHM R8 model, that its response matches the recovered parser on the device, or that the produced audio is intelligible Khmer. The next required check is a successful ARM32 build followed by an isolated on-device probe. Do not claim real KHM R8 speech until non-empty PCM and audible Khmer playback are confirmed.
