@@ -669,7 +669,8 @@ public class MainActivity extends Activity {
                     if (locale != null
                             && "km".equalsIgnoreCase(locale.getLanguage())
                             && "KH".equalsIgnoreCase(locale.getCountry())
-                            && ("km-KH".equalsIgnoreCase(voice.getName())
+                            && ("km-kh-x-khm".equalsIgnoreCase(voice.getName())
+                                    || "km-KH".equalsIgnoreCase(voice.getName())
                                     || "Khmer TTS By Kula".equals(voice.getName()))) {
                         return tts.setVoice(voice) == TextToSpeech.SUCCESS;
                     }
