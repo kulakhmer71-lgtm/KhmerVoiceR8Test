@@ -64,8 +64,9 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     @Override public int onIsValidVoiceName(String voiceName) {
+        // Voice discovery must not depend on whether the offline package is installed.
+        // Otherwise Android may hide km-KH from its language picker on first install.
         return "Khmer TTS By Kula".equals(voiceName)
-                && KhmerR8Runtime.isAvailable(this)
                 ? TextToSpeech.SUCCESS : TextToSpeech.ERROR;
     }
 
