@@ -54,8 +54,12 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
             return;
         }
         try {
+            // Convert only Latin/English spans to Khmer-readable American-English
+            // phonetic respelling. Khmer-script spans pass through unchanged.
+            String synthesisText = EnglishUsPronunciation.prepare(
+                    request.getCharSequenceText().toString());
             byte[] pcm = KhmerR8Runtime.synthesize(
-                    request.getCharSequenceText().toString(),
+                    synthesisText,
                     new File(getFilesDir(), "voice/km-kh-x-khm_8"));
             if (stopped || pcm == null || pcm.length == 0) {
                 callback.error();
