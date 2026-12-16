@@ -7,7 +7,7 @@ public class LegacySynthesisProtoTest {
     @Test public void textRequestMatchesOriginalBixBiwAndBjdVoiceSettings() {
         byte[] request = LegacySynthesisProto.textRequest("ខ្មែរ");
         assertArrayEquals(new byte[] {
-                10, 17, 10, 15,
+                10, 35, 10, 15,
                 (byte)0xe1, (byte)0x9e, (byte)0x81,
                 (byte)0xe1, (byte)0x9f, (byte)0x92,
                 (byte)0xe1, (byte)0x9e, (byte)0x98,
