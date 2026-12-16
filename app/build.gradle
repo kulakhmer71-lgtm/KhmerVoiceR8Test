@@ -12,7 +12,7 @@ android {
     sourceSets {
         main {
             // Only the KHM R8 ZIP is staged as an APK asset; never bundle the source APK.
-            assets.srcDir layout.buildDirectory.dir('generated/khmR8Assets')
+            assets.srcDir("$buildDir/generated/khmR8Assets")
         }
     }
 
