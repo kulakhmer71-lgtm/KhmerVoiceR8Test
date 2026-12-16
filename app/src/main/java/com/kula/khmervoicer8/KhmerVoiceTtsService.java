@@ -52,7 +52,11 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     @Override public int onLoadLanguage(String lang, String country, String variant) {
-        return onIsLanguageAvailable(lang, country, variant);
+        int available = onIsLanguageAvailable(lang, country, variant);
+        if (available == TextToSpeech.LANG_NOT_SUPPORTED) return available;
+        // Original Khmer Voice 6.5 resolves setLanguage() to the local voice and
+        // loads that voice before reporting the locale as ready.
+        return onLoadVoice("km-kh-x-khm-local");
     }
 
     @Override public String[] onGetLanguage() {
@@ -81,9 +85,10 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         voices.add(new Voice("km-kh-x-khm-local", khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
                 Collections.<String>emptySet()));
+        // Original 6.5 marks the locale alias as a legacy setLanguage voice.
         voices.add(new Voice("km-KH-language", khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
-                Collections.<String>emptySet()));
+                Collections.singleton("legacySetLanguageVoice")));
         return voices;
     }
 
@@ -95,7 +100,11 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                 && !"Khmer TTS By Kula".equals(voiceName)) {
             return TextToSpeech.LANG_NOT_SUPPORTED;
         }
-        return onIsLanguageAvailable(LANG, COUNTRY, "");
+        // Match original onLoadVoice(): resolve the requested voice as LocalOnly
+        // and initialize its local synthesizer instead of only claiming support.
+        return KhmerR8Runtime.isAvailable(this)
+                ? onIsLanguageAvailable(LANG, COUNTRY, "")
+                : TextToSpeech.LANG_NOT_SUPPORTED;
     }
 
     @Override public int onIsValidVoiceName(String voiceName) {
