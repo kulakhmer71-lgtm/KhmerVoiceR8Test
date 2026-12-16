@@ -37,7 +37,15 @@ final class LegacySynthesisProto {
         if (text == null) throw new IllegalArgumentException("Text is required");
         byte[] textUtf8 = text.getBytes(StandardCharsets.UTF_8);
         byte[] biw = messageField(1, textUtf8);
-        return messageField(1, biw);
+        ByteArrayOutputStream bix = new ByteArrayOutputStream();
+        // Original 6.5 ati.a() sets bix.field8 to the requested audio gain
+        // (1.0 for the normal/default request) and explicitly sets field9=false.
+        writeVarint(bix, 10); // bix field 1: repeated biw text item
+        writeVarint(bix, biw.length);
+        bix.write(biw, 0, biw.length);
+        writeFloatField(bix, 8, 1.0f);
+        writeVarintField(bix, 9, 0);
+        return bix.toByteArray();
     }
 
     /**
