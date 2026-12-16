@@ -27,14 +27,23 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // KhmerR8Runtime initializes lazily on the first synthesis request.
     }
 
+    // Android's TextToSpeechService language callbacks use ISO-3 codes
+    // (khm/KHM), while Voice(Locale) and client APIs use BCP-47/ISO-2 (km-KH).
+    // Accept both forms so discovery, setLanguage(), and legacy clients agree.
+    private static boolean isKhmerLanguage(String lang) {
+        return LANG.equalsIgnoreCase(lang) || "khm".equalsIgnoreCase(lang);
+    }
+
+    private static boolean isCambodiaCountry(String country) {
+        return COUNTRY.equalsIgnoreCase(country) || "KHM".equalsIgnoreCase(country);
+    }
+
     @Override public int onIsLanguageAvailable(String lang, String country, String variant) {
-        if (!LANG.equalsIgnoreCase(lang)) return TextToSpeech.LANG_NOT_SUPPORTED;
-        if (country != null && !country.isEmpty()
-                && !COUNTRY.equalsIgnoreCase(country)) {
+        if (!isKhmerLanguage(lang)) return TextToSpeech.LANG_NOT_SUPPORTED;
+        if (country != null && !country.isEmpty() && !isCambodiaCountry(country)) {
             return TextToSpeech.LANG_NOT_SUPPORTED;
         }
-        // Advertise Khmer in Android's Text-to-speech language picker even before
-        // the offline voice package has been installed. Synthesis still checks data.
+        // Advertise Khmer even before the offline voice package is installed.
         return (country == null || country.isEmpty())
                 ? TextToSpeech.LANG_AVAILABLE : TextToSpeech.LANG_COUNTRY_AVAILABLE;
     }
@@ -44,7 +53,8 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     @Override public String[] onGetLanguage() {
-        return new String[] { LANG, COUNTRY, "" };
+        // Legacy API expects ISO-3 language and country codes.
+        return new String[] { "khm", "KHM", "" };
     }
 
     /** Tell Android which voice should be selected for the Khmer (Cambodia) locale. */
