@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private TextToSpeech exportTts;
     private boolean exportTtsReady = false;
     private EditText speechInput;
+    private static final String SAMPLE_KHMER_TEXT = "សួស្តី! នេះជាអត្ថបទគំរូសម្រាប់សាកល្បងសំឡេងខ្មែរ។ កម្មវិធី Khmer TTS By Kula អាចអានអត្ថបទជាភាសាខ្មែរ និងបម្លែងអត្ថបទផ្ទាល់ខ្លួនទៅជាឯកសារសំឡេង WAV បាន។";
     private TextView speedLabel;
     private float speechRate = 1.0f;
     private File pendingWav;
@@ -319,14 +320,24 @@ public class MainActivity extends Activity {
             startActivityForResult(i, 41);
         });
         content.addView(choose);
+        TextView sampleTitle = new TextView(this);
+        sampleTitle.setText(tx("អត្ថបទគំរូសម្រាប់សាកល្បងសំឡេង (មិនមែនអត្ថបទនាំចេញ)", "Sample text for voice testing (not for export)"));
+        sampleTitle.setTextSize(18);
+        content.addView(sampleTitle);
+        TextView sampleText = new TextView(this);
+        sampleText.setText(SAMPLE_KHMER_TEXT);
+        sampleText.setTextSize(17);
+        sampleText.setContentDescription(tx("អត្ថបទគំរូខ្មែរសម្រាប់ស្តាប់សាកល្បង", "Khmer sample text for listening test"));
+        content.addView(sampleText);
+
         Button voiceTest = new Button(this);
-        voiceTest.setText(tx("៤. សាកល្បងសំឡេង Khmer TTS By Kula","4. Test Khmer TTS By Kula voice"));
-        voiceTest.setContentDescription(tx("សាកល្បងឱ្យ Khmer TTS By Kula អានប្រយោគខ្មែរ","Test Khmer TTS By Kula reading Khmer text"));
+        voiceTest.setText(tx("អានអត្ថបទគំរូសាកល្បង", "Read sample test text"));
+        voiceTest.setContentDescription(tx("ចុចដើម្បីឱ្យម៉ាស៊ីនអានអត្ថបទគំរូខ្មែរ", "Press to have the engine read the Khmer sample text"));
         voiceTest.setOnClickListener(v -> testKhmerVoice());
         content.addView(voiceTest);
 
         TextView writeTitle = new TextView(this);
-        writeTitle.setText(tx("សរសេរអត្ថបទខ្មែរ ហើយបម្លែងជាសំឡេង WAV","Enter Khmer text and create a WAV audio file"));
+        writeTitle.setText(tx("អត្ថបទផ្ទាល់ខ្លួនសម្រាប់នាំចេញជា WAV (ដាច់ដោយឡែកពីអត្ថបទគំរូ)","Your own text for WAV export (separate from sample text)"));
         writeTitle.setTextSize(19);
         content.addView(writeTitle);
         speechInput = new EditText(this);
@@ -625,7 +636,7 @@ public class MainActivity extends Activity {
                 show("Khmer TTS By Kula មិនទាន់ទទួលភាសា km-KH ទេ។ កូដ៖ " + language);
                 return;
             }
-            int spoken = selfTestTts.speak("សួស្តី។ នេះជាការសាកល្បងសំឡេងខ្មែររបស់យើង។",
+            int spoken = selfTestTts.speak(SAMPLE_KHMER_TEXT,
                     TextToSpeech.QUEUE_FLUSH, null, "khm-r8-self-test");
             if (spoken == TextToSpeech.SUCCESS) {
                 show("បានផ្ញើប្រយោគសាកល្បងទៅ Khmer TTS By Kula។");
