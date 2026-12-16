@@ -5,14 +5,11 @@ import java.text.Normalizer;
 
 /**
  * Compatibility surface expected by the legacy Khmer Voice 6.5 native engine.
- *
- * The original engine looks up this exact class and these static method
- * descriptors through JNI. Keep the package, names and byte[] signatures
- * stable. Input and output are UTF-8 byte sequences.
+ * Keep the exact package, class name and byte[] method descriptors for JNI.
  */
 public final class StringHandler {
-    private StringHandler() {
-        // Static utility class; the legacy JNI lookup may still request <init>()V.
+    public StringHandler() {
+        // The original class exposes a public no-argument constructor.
     }
 
     public static byte[] normalizeNFC(byte[] input) {
