@@ -8,12 +8,6 @@ import android.media.AudioFormat;
 import android.util.Log;
 import android.net.Uri;
 import android.os.Bundle;
-import androidx.media3.common.C;
-import androidx.media3.common.audio.AudioProcessor;
-import androidx.media3.common.audio.SonicAudioProcessor;
-import java.io.ByteArrayOutputStream;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import android.speech.tts.Voice;
 import java.util.Collections;
 import java.util.ArrayList;
@@ -133,8 +127,13 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
         int appRatePercent = readAppSpeechRatePercent();
         int systemRatePercent = Math.max(10, request.getSpeechRate());
-        final float requestedSpeed = (systemRatePercent / 100.0f)
-                * (appRatePercent / 100.0f);
+        int combinedRatePercent = Math.max(20, Math.min(400,
+                (systemRatePercent * appRatePercent) / 100));
+        // This is the same curve used by the original Khmer Voice 6.5
+        // controller (cb.a(speechRate)). Pass speed to native bjd.field3
+        // instead of stretching PCM afterward, so app and TalkBack rates work
+        // through the actual Khmer synthesis engine.
+        final float nativeSpeed = legacySpeechRateFactor(combinedRatePercent);
         final int maxChunk = callback.getMaxBufferSize() & ~1;
         if (maxChunk <= 0) {
             callback.error();
@@ -144,28 +143,12 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
         final boolean[] callbackFailed = {false};
         boolean completed = KhmerR8Runtime.synthesizeStreaming(
-                requestedText.toString(), this, pcm -> {
+                requestedText.toString(), this, nativeSpeed, 1.0f, pcm -> {
                     if (stopped || callbackFailed[0]) return false;
-                    byte[] outputPcm = pcm;
-                    if (Math.abs(requestedSpeed - 1.0f) > 0.001f) {
-                        try {
-                            byte[] stretched = timeStretchPreservingPitch(pcm,
-                                    Math.max(0.25f, Math.min(4.0f, requestedSpeed)));
-                            if (stretched != null && stretched.length > 0
-                                    && (stretched.length & 1) == 0) {
-                                outputPcm = stretched;
-                            } else {
-                                Log.e("KhmerTTS", "Sonic returned invalid sentence PCM; using original.");
-                            }
-                        } catch (Exception processingError) {
-                            Log.e("KhmerTTS", "Sonic failed for sentence; using original PCM.",
-                                    processingError);
-                        }
-                    }
                     int offset = 0;
-                    while (offset < outputPcm.length && !stopped) {
-                        int count = Math.min(maxChunk, outputPcm.length - offset);
-                        int result = callback.audioAvailable(outputPcm, offset, count);
+                    while (offset < pcm.length && !stopped) {
+                        int count = Math.min(maxChunk, pcm.length - offset);
+                        int result = callback.audioAvailable(pcm, offset, count);
                         if (result != TextToSpeech.SUCCESS) {
                             if (result != TextToSpeech.STOPPED) callbackFailed[0] = true;
                             return false;
@@ -178,12 +161,18 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         if (!completed && !stopped && !callbackFailed[0]) {
             Log.e("KhmerTTS", KhmerR8Runtime.lastError());
             callback.error();
-        } else if (callbackFailed[0]) {
-            callback.error();
-        } else if (stopped) {
+        } else if (callbackFailed[0] || stopped) {
             callback.error();
         }
         callback.done();
+    }
+
+    private static float legacySpeechRateFactor(int ratePercent) {
+        float rate = Math.max(20.0f, Math.min(400.0f, ratePercent));
+        if (rate >= 100.0f) {
+            return 1.0f + (((rate - 100.0f) / 300.0f) * -0.75f);
+        }
+        return 2.0f - ((rate - 20.0f) / 80.0f);
     }
 
     /**
@@ -208,59 +197,6 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                 .getInt("speech_rate_percent", 100);
     }
 
-    /**
-     * Changes duration using Sonic WSOLA time-stretching while preserving
-     * the original Khmer voice pitch and the engine's fixed 22.05 kHz format.
-     */
-    private static byte[] timeStretchPreservingPitch(byte[] pcm, float speed)
-            throws Exception {
-        SonicAudioProcessor processor = new SonicAudioProcessor();
-        processor.setSpeed(speed);
-        processor.setPitch(1.0f);
-        processor.configure(new AudioProcessor.AudioFormat(
-                SAMPLE_RATE, 1, C.ENCODING_PCM_16BIT));
-        processor.flush();
-
-        ByteBuffer input = ByteBuffer.allocateDirect(pcm.length)
-                .order(ByteOrder.nativeOrder());
-        input.put(pcm);
-        input.flip();
-        ByteArrayOutputStream output = new ByteArrayOutputStream(pcm.length);
-        int inputGuard = 0;
-        while (input.hasRemaining() && inputGuard++ < 10000) {
-            int previousPosition = input.position();
-            processor.queueInput(input);
-            drainProcessorOutput(processor, output);
-            if (input.position() == previousPosition) {
-                processor.reset();
-                throw new IllegalStateException("Sonic processor made no progress on input PCM");
-            }
-        }
-        if (input.hasRemaining()) {
-            processor.reset();
-            throw new IllegalStateException("Sonic processor did not consume all input PCM");
-        }
-        processor.queueEndOfStream();
-        int guard = 0;
-        while (!processor.isEnded() && guard++ < 10000) {
-            drainProcessorOutput(processor, output);
-        }
-        if (!processor.isEnded()) {
-            processor.reset();
-            throw new IllegalStateException("Sonic processor did not finish");
-        }
-        processor.reset();
-        return output.toByteArray();
-    }
-
-    private static void drainProcessorOutput(SonicAudioProcessor processor,
-            ByteArrayOutputStream output) {
-        ByteBuffer buffer = processor.getOutput();
-        if (buffer == null || !buffer.hasRemaining()) return;
-        byte[] chunk = new byte[buffer.remaining()];
-        buffer.get(chunk);
-        output.write(chunk, 0, chunk.length);
-    }
 
     @Override protected void onStop() {
         stopped = true;
