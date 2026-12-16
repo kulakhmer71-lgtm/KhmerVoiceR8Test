@@ -4,6 +4,9 @@ import android.content.Context;
 import com.google.android.tts.local.greco3.AndroidTtsController;
 import java.io.File;
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * KHM R8 runtime bridge shared by Android's TextToSpeechService.
@@ -91,12 +94,62 @@ final class KhmerR8Runtime {
         try {
             File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
                     VOICE_FOLDER), "hmm");
-            return LegacyTtsSynthesizer.synthesize(active, hmm, text, null);
+            // Keep each native request modest. Long paragraphs can exceed the
+            // legacy engine's comfortable request window and cause audible
+            // pauses/failures. Join consecutive PCM pieces before playback.
+            List<String> pieces = splitForNativeSynthesis(text, 160);
+            ByteArrayOutputStream joined = new ByteArrayOutputStream();
+            for (int i = 0; i < pieces.size(); i++) {
+                byte[] part = LegacyTtsSynthesizer.synthesize(active, hmm,
+                        pieces.get(i), null);
+                if (part == null || part.length == 0 || (part.length & 1) != 0) {
+                    throw new IOException("Native synthesis returned invalid PCM for text part "
+                            + (i + 1) + "/" + pieces.size());
+                }
+                if (joined.size() + part.length > 16 * 1024 * 1024) {
+                    throw new IOException("Combined PCM exceeded 16 MiB safety limit");
+                }
+                joined.write(part, 0, part.length);
+            }
+            return joined.toByteArray();
         } catch (IOException | RuntimeException error) {
             lastError = "KHM R8 synthesis failed: " + error.getClass().getSimpleName()
                     + (error.getMessage() == null ? "" : " - " + error.getMessage());
             return null;
         }
+    }
+
+    /** Split only at safe text boundaries while preserving every original character. */
+    private static List<String> splitForNativeSynthesis(String text, int maxChars) {
+        List<String> pieces = new ArrayList<>();
+        int start = 0;
+        while (start < text.length()) {
+            int end = Math.min(text.length(), start + maxChars);
+            if (end < text.length()) {
+                int preferred = -1;
+                int lowerBound = start + Math.max(40, maxChars / 2);
+                for (int i = end - 1; i >= lowerBound; i--) {
+                    char c = text.charAt(i);
+                    if (Character.isWhitespace(c) || c == '។' || c == '៕'
+                            || c == ',' || c == ';' || c == '!' || c == '?'
+                            || c == '៖') {
+                        preferred = i + 1;
+                        break;
+                    }
+                }
+                if (preferred > start) end = preferred;
+                if (end < text.length() && end > start
+                        && Character.isHighSurrogate(text.charAt(end - 1))
+                        && Character.isLowSurrogate(text.charAt(end))) {
+                    end--;
+                }
+            }
+            if (end <= start) end = Math.min(text.length(), start + maxChars);
+            pieces.add(text.substring(start, end));
+            start = end;
+        }
+        return pieces;
+    }
     }
 
     static String lastError() {
