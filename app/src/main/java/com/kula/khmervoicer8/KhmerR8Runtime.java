@@ -55,6 +55,14 @@ final class KhmerR8Runtime {
                 : lastError);
     }
 
+    /** Validate installed voice metadata/resources without loading JNI.
+     * Android voice discovery must stay side-effect-free like the original catalog.
+     */
+    static boolean hasValidModelFiles(Context context) {
+        File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
+        return validateModel(voice) == null;
+    }
+
     static boolean isAvailable(Context context) {
         if (ready && controller != null && controller.isInitialized()) return true;
         File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
