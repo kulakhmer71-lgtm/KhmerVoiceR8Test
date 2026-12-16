@@ -10,21 +10,22 @@ def releaseKeyPassword = System.getenv("KEY_PASSWORD")
 
 android {
     namespace 'com.kula.khmervoicer8'
-    compileSdk 35
+    compileSdk 36
     ndkVersion "27.2.12479018"
 
     def arm32OnlyBuild = project.hasProperty('arm32Only') && project.property('arm32Only').toString() == 'true'
 
     defaultConfig {
         applicationId 'com.kula.khmervoicer8'
-        minSdk 23
-        targetSdk 35
-        versionCode 2
-        versionName '0.2-native-foundation'
+        // Android 8.0 Oreo (API 26) is the minimum supported release.
+        minSdk 26
+        // Target Android 16 (API 36) while retaining install support down to API 26.
+        targetSdk 36
+        versionCode 3
+        versionName '0.3-android16'
 
-        // The normal diagnostic build supports both ABIs. The legacy 6.5
-        // synthesis engine is ARM32-only, so its dedicated test build narrows
-        // the package to armeabi-v7a using -Parm32Only=true.
+        // The recovered Khmer Voice 6.5 synthesis engine is ARM32-only.
+        // This test APK therefore contains the legacy ARM32 engine.
         ndk {
             if (arm32OnlyBuild) {
                 abiFilters 'armeabi-v7a'
