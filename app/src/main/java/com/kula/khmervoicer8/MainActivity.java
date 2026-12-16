@@ -283,9 +283,10 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll);
         setContentView(root);
-        // First launch installs the packaged Khmer voice automatically, fully offline.
-        installBundledVoice();
-        refreshRuntimeStatus();
+        // Let Android draw the first screen before background voice installation
+        // starts. installBundledVoice() performs the single model check and then
+        // refreshes status, avoiding two competing scans of the same model files.
+        main.postDelayed(() -> installBundledVoice(), 250);
     }
 
 
@@ -550,6 +551,7 @@ public class MainActivity extends Activity {
                     processingDownload = false;
                     show("ដំឡើងទិន្នន័យសំឡេងក្នុង APK មិនបាន៖ " + detail);
                     if (bundled.exists()) bundled.delete();
+                    refreshRuntimeStatus();
                 });
             }
         }, "khm-r8-bundled-install").start();
