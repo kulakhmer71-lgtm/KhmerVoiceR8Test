@@ -271,8 +271,8 @@ public class MainActivity extends Activity {
         speedLabel = new TextView(this);
         speedLabel.setContentDescription(tx("តម្លៃល្បឿនអាន","Reading speed value"));
         content.addView(speedLabel);
-        String[] speedOptions = {"50%", "75%", "100%", "125%", "150%", "175%", "200%"};
-        int[] speedValues = {50, 75, 100, 125, 150, 175, 200};
+        String[] speedOptions = {"50%", "75%", "100%", "125%", "150%", "175%", "200%", "250%", "300%", "350%", "400%", "450%", "500%"};
+        int[] speedValues = {50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500};
         android.widget.Spinner speedPicker = new android.widget.Spinner(this);
         android.widget.ArrayAdapter<String> speedAdapter = new android.widget.ArrayAdapter<>(
                 this, android.R.layout.simple_spinner_item, speedOptions);
@@ -307,11 +307,6 @@ public class MainActivity extends Activity {
             startActivityForResult(i, 41);
         });
         content.addView(choose);
-        Button about = new Button(this);
-        about.setText(tx("អំពីកម្មវិធី","About app"));
-        about.setOnClickListener(v -> showAbout());
-        content.addView(about);
-
         status = new TextView(this);
         status.setTextSize(16);
         status.setText(tx("ស្ថានភាព៖ រង់ចាំការសាកល្បង","Status: Waiting for a test"));
@@ -340,6 +335,11 @@ public class MainActivity extends Activity {
         testVoice.setContentDescription(tx("ចុចដើម្បីសាកល្បងសំឡេងខ្មែរ", "Tap to play a Khmer voice sample"));
         testVoice.setOnClickListener(v -> testKhmerSampleVoice());
         content.addView(testVoice);
+
+        Button about = new Button(this);
+        about.setText(tx("អំពីកម្មវិធី","About app"));
+        about.setOnClickListener(v -> showAbout());
+        content.addView(about);
 
         scroll.addView(content);
         root.addView(scroll);
