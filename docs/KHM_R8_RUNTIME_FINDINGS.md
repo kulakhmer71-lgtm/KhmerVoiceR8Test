@@ -360,3 +360,67 @@ has not yet been proven.
   or provide the Phonetic Arts HMM decoder and Vocaine vocoder.
 - Do not fabricate request buffers or change native readiness based on this
   partial protocol recovery.
+
+
+## American English support using the same Google TTS 6.5 synthesizer (2026-12-16)
+
+The user's supplied APK `សំឡេងខ្មែរ 6,5_mod(1).apk` was re-inspected from the Library.
+Its SHA-256 is `1138d89de0b86b3260433b5cc64ba20ae5778c0fca7fa1970a76feaef3fcadbf`.
+It contains the ARM32 Google TTS native libraries:
+
+- `lib/armeabi-v7a/libtts_android.so`
+- `lib/armeabi-v7a/libtts_android_neon.so`
+
+It also contains a complete US English voice package `assets/voices/en-us-x-sfg/`.
+The English model is not just a short dictionary. It includes:
+
+- `compressed_lexicon_en_us.blex` (3,735,596 bytes)
+- `g2p_m3_syls0_stress0_en-US.fst` (554,536 bytes)
+- `phonology.cfg`, declaring `accent "US"` and `language "en-US"`
+- `disambiguation_rules_us.pb`, `default_normalizations.pb`,
+  `normalization_overrides.pb`, `regexp_rewrite.pb`
+- English tokenization, verbalization, affix and pronunciation FAR resources
+- embedded LSTM duration and speech models, with a 22,050 Hz output pipeline
+
+The English pipeline uses the same Google TTS native library/controller family,
+but it loads an English-specific pipeline and English acoustic/linguistic voice
+resources. The Khmer KHM R8 voice remains a separate Khmer HMM model with its
+own Khmer pipeline, G2P, lexicon and acoustic model.
+
+### Correct single-engine architecture
+
+The intended design can still use **one synthesizer runtime**, not a second TTS
+engine:
+
+- Khmer text -> the existing KHM R8 voice data and Khmer pipeline.
+- English text -> the US English `en-us-x-sfg` voice data and English pipeline.
+- Mixed text -> split into language spans and submit each span to that same
+  synthesizer runtime, preserving order and pauses.
+
+The English voice data is a language-specific model package, not a new
+synthesizer engine. This is the technically appropriate route for natural
+American-English pronunciation, stress, vowel/consonant handling, spelling,
+numbers, punctuation, and common text normalization. A Khmer-only G2P
+transliteration table cannot provide equivalent English pronunciation.
+
+### Current blockers and safety checks
+
+- The current app's `EnglishUsPronunciation.prepare()` rewrites English into
+  Khmer-script approximations. It is only a temporary proof of concept and
+  must not be treated as the final American-English path.
+- The current repository's `khmer_tts_runtime.cpp` is still a diagnostic JNI
+  stub: `nativeIsReady()` returns false and `nativeSynthesize()` returns null.
+  Therefore no current APK can synthesize either language through this backend.
+- The supplied APK's controller and native libraries are proprietary Google
+  components. Do not copy or redistribute them into the new APK without
+  confirmed redistribution rights. Continue documenting the interface and
+  implement only a permitted/compatible integration route.
+- Before enabling the voice switch, recover the exact controller initialization
+  and buffered request/response protocol, then prove real audio output for both
+  the supplied KHM R8 model and the US English model. Keep readiness false
+  until both tests pass.
+
+This finding confirms that the user's requirement of one underlying
+synthesizer is technically distinct from requiring one identical acoustic
+voice model for both languages. A single runtime can use language-specific
+voice data while preserving the KHM R8 Khmer voice unchanged.
