@@ -4,7 +4,7 @@ import static org.junit.Assert.*;
 import org.junit.Test;
 
 public class LegacySynthesisProtoTest {
-    @Test public void textRequestMatchesOriginalBixAndBiwFieldsIncludingDefaultAudioSettings() {
+    @Test public void textRequestMatchesOriginalBixBiwAndBjdVoiceSettings() {
         byte[] request = LegacySynthesisProto.textRequest("ខ្មែរ");
         assertArrayEquals(new byte[] {
                 10, 17, 10, 15,
@@ -13,6 +13,10 @@ public class LegacySynthesisProtoTest {
                 (byte)0xe1, (byte)0x9e, (byte)0x98,
                 (byte)0xe1, (byte)0x9f, (byte)0x82,
                 (byte)0xe1, (byte)0x9e, (byte)0x9a,
+                (byte)0xa2, 1, 15,
+                21, 0, 0, (byte)0x80, 0x3f,
+                29, 0, 0, (byte)0x80, 0x3f,
+                53, 0, 0, (byte)0x80, 0x3f,
                 69, 0, 0, (byte)0x80, 0x3f, 72, 0
         }, request);
     }
