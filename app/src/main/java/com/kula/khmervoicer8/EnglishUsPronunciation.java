@@ -274,7 +274,10 @@ final class EnglishUsPronunciation {
         String inflected = inflectedWord(normalized);
         if (inflected != null) return inflected;
 
-        return graphemeToKhmerSound(normalized);
+        // Never invent a pronunciation from English spelling. English spelling is highly irregular;
+        // the former grapheme fallback changed many unknown words into unrelated Khmer syllables.
+        // Preserve unknown words until a pronunciation verified against a lexicon is available.
+        return original;
     }
 
     private static String contraction(String word) {
