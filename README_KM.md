@@ -1,4 +1,4 @@
-# Khmer Voice R8
+# PTS Khmer TTS By Kula
 
 គម្រោងកម្មវិធី TTS ភាសាខ្មែរ ដែលកំពុងសាកល្បងភ្ជាប់ម៉ាស៊ីន Khmer Voice 6.5 ARM32 ជាមួយទិន្នន័យ KHM R8។
 
