@@ -22,6 +22,12 @@ final class LegacyTtsSynthesizer {
 
     static byte[] synthesize(AndroidTtsController controller, File projectDirectory,
                              String text, StageListener listener) throws IOException {
+        return synthesize(controller, projectDirectory, text, listener, 1.0f, 1.0f, 1.0f);
+    }
+
+    static byte[] synthesize(AndroidTtsController controller, File projectDirectory,
+                             String text, StageListener listener, float speechRateFactor,
+                             float pitchFactor, float gain) throws IOException {
         if (controller == null || projectDirectory == null || text == null
                 || text.trim().isEmpty()) {
             throw new IllegalArgumentException(
@@ -36,8 +42,9 @@ final class LegacyTtsSynthesizer {
             throw new IOException("Legacy controller is not initialized");
         }
 
-        stage(listener, "Encode verified legacy bix/bfw protobuf requests");
-        byte[] synthesisRequest = LegacySynthesisProto.textRequest(text);
+        stage(listener, "Encode original 6.5 bix/biw/bjd protobuf requests");
+        byte[] synthesisRequest = LegacySynthesisProto.textRequest(
+                text, speechRateFactor, pitchFactor, gain);
         byte[] engineSpecificRequest = LegacySynthesisProto.engineRequest22050Hz();
 
         stage(listener, "JNI setup buffered synthesis session");
@@ -62,14 +69,10 @@ final class LegacyTtsSynthesizer {
                 if (response.status == null) {
                     throw new IOException("Original bgl response is missing status field 5");
                 }
-
-                // The original ape synthesizer checks bgl.field5 == 0 and exits
-                // before forwarding audio from that terminal response.
                 if (response.status == 0) {
                     finalized = true;
                     break;
                 }
-
                 if (response.pcm != null && response.pcm.length > 0) {
                     if (response.sampleRate == null
                             || response.sampleRate != EXPECTED_SAMPLE_RATE) {
@@ -85,7 +88,6 @@ final class LegacyTtsSynthesizer {
                     pcmOutput.write(response.pcm, 0, response.pcm.length);
                 }
             }
-
             if (!finalized) {
                 throw new IOException("Buffered synthesis did not send terminal status 0 "
                         + "within " + MAX_RESPONSE_CHUNKS + " chunks");
