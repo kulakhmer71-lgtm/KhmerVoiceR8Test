@@ -375,11 +375,74 @@ public class MainActivity extends Activity {
         refreshRuntime.setOnClickListener(v -> refreshRuntimeStatus());
         content.addView(refreshRuntime);
 
+        Button checkTtsVoices = new Button(this);
+        checkTtsVoices.setText(tx("ពិនិត្យបញ្ជីភាសាដែល Android ទទួលបាន","Check languages reported to Android"));
+        checkTtsVoices.setOnClickListener(v -> inspectAndroidTtsVoices());
+        content.addView(checkTtsVoices);
+
         scroll.addView(content);
         root.addView(scroll);
         setContentView(root);
         initializeExportTts();
         refreshRuntimeStatus();
+    }
+
+
+    /**
+     * Ask Android's public TextToSpeech client API what voices this package
+     * actually publishes. This separates service discovery failures from
+     * OEM Settings UI rendering/filtering problems without initializing JNI.
+     */
+    private void inspectAndroidTtsVoices() {
+        show(tx("កំពុងពិនិត្យបញ្ជី Voice ដែល Android ទទួលបាន...",
+                "Checking voices reported by Android..."));
+        selfTestTts = new TextToSpeech(this, result -> {
+            StringBuilder report = new StringBuilder();
+            report.append("TTS init result: ").append(result).append("\\n");
+            report.append("Engine package: ").append(getPackageName()).append("\\n");
+            if (result != TextToSpeech.SUCCESS) {
+                report.append("ERROR: Android could not bind to this TTS service.");
+            } else {
+                try {
+                    java.util.Set<Voice> voices = selfTestTts == null
+                            ? null : selfTestTts.getVoices();
+                    if (voices == null) {
+                        report.append("ERROR: getVoices() returned null.");
+                    } else {
+                        report.append("Voice count: ").append(voices.size()).append("\\n");
+                        for (Voice voice : voices) {
+                            Locale locale = voice.getLocale();
+                            report.append("Voice ID: ").append(voice.getName())
+                                    .append(" | Locale: ")
+                                    .append(locale == null ? "null" : locale.toLanguageTag())
+                                    .append(" | ISO3: ");
+                            if (locale != null) {
+                                try { report.append(locale.getISO3Language()); }
+                                catch (Exception ignored) { report.append("unavailable"); }
+                                report.append("-");
+                                try { report.append(locale.getISO3Country()); }
+                                catch (Exception ignored) { report.append("unavailable"); }
+                            }
+                            report.append("\\n");
+                        }
+                    }
+                    int availability = selfTestTts == null ? TextToSpeech.ERROR
+                            : selfTestTts.isLanguageAvailable(new Locale("km", "KH"));
+                    report.append("km-KH availability: ").append(availability);
+                } catch (Exception error) {
+                    report.append("Inspection error: ").append(error.getClass().getSimpleName())
+                            .append(" - ").append(error.getMessage());
+                }
+            }
+            if (selfTestTts != null) {
+                selfTestTts.shutdown();
+                selfTestTts = null;
+            }
+            runOnUiThread(() -> show(report.toString()));
+        }, getPackageName());
+        // Assign the instance before the asynchronous init callback runs.
+        // TextToSpeech constructor returns immediately; callback executes later.
+        // The instance is captured through the field below by using a local holder.
     }
 
     private void refreshRuntimeStatus() {
@@ -606,7 +669,8 @@ public class MainActivity extends Activity {
                     if (locale != null
                             && "km".equalsIgnoreCase(locale.getLanguage())
                             && "KH".equalsIgnoreCase(locale.getCountry())
-                            && "Khmer TTS By Kula".equals(voice.getName())) {
+                            && ("km-KH".equalsIgnoreCase(voice.getName())
+                                    || "Khmer TTS By Kula".equals(voice.getName()))) {
                         return tts.setVoice(voice) == TextToSpeech.SUCCESS;
                     }
                 }
