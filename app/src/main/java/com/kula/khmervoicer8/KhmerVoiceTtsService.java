@@ -67,7 +67,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     /** Tell Android which voice should be selected for the Khmer (Cambodia) locale. */
     @Override public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
         return onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED
-                ? null : "km-KH";
+                ? null : "km-kh-x-khm";
     }
 
     /** Publish exactly one voice in this engine: Khmer (Cambodia).
@@ -80,15 +80,15 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // framework and some OEM TTS settings screens rely on this mapping
         // when converting the voice list into selectable language entries.
         // The engine label remains "Khmer TTS By Kula" in the service metadata.
-        voices.add(new Voice("km-KH", new Locale.Builder()
-                .setLanguage(LANG).setRegion(COUNTRY).build(),
+        voices.add(new Voice("km-kh-x-khm", Locale.forLanguageTag("km-KH"),
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
                 Collections.<String>emptySet()));
         return voices;
     }
 
     @Override public int onLoadVoice(String voiceName) {
-        if (!"km-KH".equalsIgnoreCase(voiceName)
+        if (!"km-kh-x-khm".equalsIgnoreCase(voiceName)
+                && !"km-KH".equalsIgnoreCase(voiceName)
                 && !"Khmer TTS By Kula".equals(voiceName)) {
             return TextToSpeech.LANG_NOT_SUPPORTED;
         }
@@ -98,7 +98,8 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     @Override public int onIsValidVoiceName(String voiceName) {
         // Voice discovery must not depend on whether the offline package is installed.
         // Otherwise Android may hide km-KH from its language picker on first install.
-        return ("km-KH".equalsIgnoreCase(voiceName)
+        return ("km-kh-x-khm".equalsIgnoreCase(voiceName)
+                || "km-KH".equalsIgnoreCase(voiceName)
                 || "Khmer TTS By Kula".equals(voiceName))
                 ? TextToSpeech.SUCCESS : TextToSpeech.ERROR;
     }
