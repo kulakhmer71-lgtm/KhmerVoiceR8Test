@@ -211,12 +211,36 @@ final class KhmerR8Runtime {
         BreakIterator sentence = BreakIterator.getSentenceInstance(khmer);
         sentence.setText(text);
         int sentenceStart = sentence.first();
+        StringBuilder pendingWhitespace = new StringBuilder();
         for (int sentenceEnd = sentence.next(); sentenceEnd != BreakIterator.DONE;
                 sentenceStart = sentenceEnd, sentenceEnd = sentence.next()) {
             String piece = text.substring(sentenceStart, sentenceEnd);
-            if (!piece.trim().isEmpty()) pieces.add(piece);
+            if (piece.trim().isEmpty()) {
+                // Keep whitespace-only boundaries attached to a neighboring
+                // request instead of silently dropping source characters.
+                pendingWhitespace.append(piece);
+            } else {
+                pieces.add(pendingWhitespace.toString() + piece);
+                pendingWhitespace.setLength(0);
+            }
         }
-        if (pieces.isEmpty() && !text.trim().isEmpty()) pieces.add(text);
+        if (pendingWhitespace.length() > 0) {
+            if (pieces.isEmpty()) pieces.add(pendingWhitespace.toString());
+            else pieces.set(pieces.size() - 1,
+                    pieces.get(pieces.size() - 1) + pendingWhitespace);
+        }
+        if (pieces.isEmpty() && !text.isEmpty()) pieces.add(text);
+
+        // Safety invariant: segmentation must never omit, duplicate, or reorder
+        // any UTF-16 code unit from the original Android TTS request.
+        StringBuilder reconstructed = new StringBuilder(text.length());
+        for (String piece : pieces) reconstructed.append(piece);
+        if (!text.contentEquals(reconstructed)) {
+            pieces.clear();
+            pieces.add(text);
+            Log.w("KhmerR8Runtime",
+                    "Sentence segmentation failed exact reconstruction; using one intact request.");
+        }
         return pieces;
     }
 
