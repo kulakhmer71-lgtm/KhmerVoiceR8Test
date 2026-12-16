@@ -57,7 +57,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         if (available == TextToSpeech.LANG_NOT_SUPPORTED) return available;
         // Original Khmer Voice 6.5 resolves setLanguage() to the local voice and
         // loads that voice before reporting the locale as ready.
-        return onLoadVoice(KhmerR8Runtime.voiceId(this) + "-local");
+        return onLoadVoice("km-KH");
     }
 
     @Override public String[] onGetLanguage() {
@@ -69,7 +69,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     /** Select the single published offline Khmer voice as the locale default. */
     @Override public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
         return onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED
-                ? null : KhmerR8Runtime.voiceId(this) + "-local";
+                ? null : "km-KH";
     }
 
     /** Publish exactly one voice in this engine: Khmer (Cambodia).
@@ -90,7 +90,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                         "networkTimeoutMs", "networkRetriesCount"))
                 : new java.util.HashSet<>(java.util.Arrays.asList(
                         "notInstalled", "networkTimeoutMs", "networkRetriesCount"));
-        String localVoiceId = KhmerR8Runtime.voiceId(this) + "-local";
+        String localVoiceId = "km-KH";
         voices.add(new Voice(localVoiceId, khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, localFeatures));
         return voices;
