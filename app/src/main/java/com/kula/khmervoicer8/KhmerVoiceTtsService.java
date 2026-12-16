@@ -63,13 +63,14 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
     @Override public String[] onGetLanguage() {
         // Legacy API expects ISO-3 language and country codes.
-        return new String[] { "khm", "KHM", "" };
+        Locale khmer = Locale.forLanguageTag("km-KH");
+        return new String[] { khmer.getISO3Language(), khmer.getISO3Country(), "" };
     }
 
     /** Tell Android which voice should be selected for the Khmer (Cambodia) locale. */
     @Override public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
         return onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED
-                ? null : "km-kh-x-khm";
+                ? null : "km-KH";
     }
 
     /** Publish exactly one voice in this engine: Khmer (Cambodia).
@@ -82,7 +83,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // framework and some OEM TTS settings screens rely on this mapping
         // when converting the voice list into selectable language entries.
         // The engine label remains "Khmer TTS By Kula" in the service metadata.
-        voices.add(new Voice("km-kh-x-khm", Locale.forLanguageTag("km-KH"),
+        voices.add(new Voice("km-KH", Locale.forLanguageTag("km-KH"),
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
                 Collections.<String>emptySet()));
         return voices;
