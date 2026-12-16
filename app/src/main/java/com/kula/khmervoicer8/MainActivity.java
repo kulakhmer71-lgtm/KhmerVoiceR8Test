@@ -403,7 +403,7 @@ public class MainActivity extends Activity {
             {"កំពុងនាំចូលកញ្ចប់សំឡេង...", "Importing voice package..."},
             {"នាំចូលមិនបាន៖ ", "Import failed: "},
             {"នាំចូល Khmer TTS By Kula បានជោគជ័យ។", "Khmer TTS By Kula imported successfully."},
-            {"ទាញយក និងនាំចូលបានជោគជ័យ។", "Download and import completed successfully."}
+            {"ទាញយក និងនាំចូលបានជោគជ័យ។", "Download and import completed successfully."},
             {"កំពុងពិនិត្យ...", "Checking..."},
             {"កំពុងសាកល្បងតំណ Google R8...", "Testing the Google R8 connection..."},
             {"កំពុងចាប់ផ្ដើមសេវា Khmer TTS By Kula...", "Starting Khmer TTS By Kula..."},
