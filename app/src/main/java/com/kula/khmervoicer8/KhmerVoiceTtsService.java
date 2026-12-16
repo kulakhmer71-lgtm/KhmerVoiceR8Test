@@ -115,68 +115,66 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
             callback.done();
             return;
         }
-        byte[] pcm = KhmerR8Runtime.synthesize(requestedText.toString(), this);
-        if (stopped || pcm == null || pcm.length == 0 || (pcm.length & 1) != 0) {
-            callback.error();
-            callback.done();
-            return;
-        }
-        int userRatePercent = readAppSpeechRatePercent();
-        int talkBackRatePercent = Math.max(10, request.getSpeechRate());
-        float requestedSpeed = (talkBackRatePercent / 100.0f)
-                * (userRatePercent / 100.0f);
-        // Time-stretch the PCM while keeping pitch at 1.0. Changing the
-        // callback sample rate changes both speed and pitch, which made Khmer
-        // voices sound unnaturally high/low when users changed reading speed.
-        byte[] outputPcm = pcm;
-        // At normal speed, bypass Sonic completely and deliver the original
-        // native PCM. If optional time-stretching fails at a non-normal rate,
-        // keep speech audible by falling back to the original PCM instead of
-        // terminating the entire utterance with callback.error().
-        if (Math.abs(requestedSpeed - 1.0f) > 0.001f) {
-            try {
-                byte[] stretched = timeStretchPreservingPitch(pcm,
-                        Math.max(0.25f, Math.min(4.0f, requestedSpeed)));
-                if (stretched != null && stretched.length > 0
-                        && (stretched.length & 1) == 0) {
-                    outputPcm = stretched;
-                } else {
-                    Log.e("KhmerTTS", "Sonic returned empty/invalid PCM; using original audio.");
-                }
-            } catch (Exception processingError) {
-                Log.e("KhmerTTS", "Sonic time-stretch failed; using original audio.",
-                        processingError);
-            }
-        }
-        if (stopped || outputPcm == null || outputPcm.length == 0) {
-            callback.error();
-            callback.done();
-            return;
-        }
+
         int start = callback.start(SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1);
         if (start != TextToSpeech.SUCCESS) {
             callback.error();
             callback.done();
             return;
         }
-        int maxChunk = callback.getMaxBufferSize() & ~1;
+
+        int appRatePercent = readAppSpeechRatePercent();
+        int systemRatePercent = Math.max(10, request.getSpeechRate());
+        final float requestedSpeed = (systemRatePercent / 100.0f)
+                * (appRatePercent / 100.0f);
+        final int maxChunk = callback.getMaxBufferSize() & ~1;
         if (maxChunk <= 0) {
             callback.error();
             callback.done();
             return;
         }
-        int offset = 0;
-        while (offset < outputPcm.length && !stopped) {
-            int count = Math.min(maxChunk, outputPcm.length - offset);
-            int result = callback.audioAvailable(outputPcm, offset, count);
-            if (result != TextToSpeech.SUCCESS) {
-                if (result != TextToSpeech.STOPPED) callback.error();
-                callback.done();
-                return;
-            }
-            offset += count;
+
+        final boolean[] callbackFailed = {false};
+        boolean completed = KhmerR8Runtime.synthesizeStreaming(
+                requestedText.toString(), this, pcm -> {
+                    if (stopped || callbackFailed[0]) return false;
+                    byte[] outputPcm = pcm;
+                    if (Math.abs(requestedSpeed - 1.0f) > 0.001f) {
+                        try {
+                            byte[] stretched = timeStretchPreservingPitch(pcm,
+                                    Math.max(0.25f, Math.min(4.0f, requestedSpeed)));
+                            if (stretched != null && stretched.length > 0
+                                    && (stretched.length & 1) == 0) {
+                                outputPcm = stretched;
+                            } else {
+                                Log.e("KhmerTTS", "Sonic returned invalid sentence PCM; using original.");
+                            }
+                        } catch (Exception processingError) {
+                            Log.e("KhmerTTS", "Sonic failed for sentence; using original PCM.",
+                                    processingError);
+                        }
+                    }
+                    int offset = 0;
+                    while (offset < outputPcm.length && !stopped) {
+                        int count = Math.min(maxChunk, outputPcm.length - offset);
+                        int result = callback.audioAvailable(outputPcm, offset, count);
+                        if (result != TextToSpeech.SUCCESS) {
+                            if (result != TextToSpeech.STOPPED) callbackFailed[0] = true;
+                            return false;
+                        }
+                        offset += count;
+                    }
+                    return !stopped && !callbackFailed[0];
+                });
+
+        if (!completed && !stopped && !callbackFailed[0]) {
+            Log.e("KhmerTTS", KhmerR8Runtime.lastError());
+            callback.error();
+        } else if (callbackFailed[0]) {
+            callback.error();
+        } else if (stopped) {
+            callback.error();
         }
-        if (stopped) callback.error();
         callback.done();
     }
 
