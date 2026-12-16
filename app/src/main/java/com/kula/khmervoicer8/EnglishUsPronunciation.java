@@ -419,17 +419,14 @@ final class EnglishUsPronunciation {
         WORDS.put(word, sound);
     }
 
+    /**
+     * Preserve Latin text verbatim. KHM R8 is a Khmer acoustic model, so
+     * converting English spelling into Khmer script produces mixed-language
+     * corruption rather than genuine English speech. A separate English TTS
+     * engine must handle these Latin spans; this method must not falsify them.
+     */
     static String prepare(String input) {
-        if (input == null || input.isEmpty()) return input;
-        Matcher matcher = LATIN_WORD.matcher(input);
-        StringBuffer output = new StringBuffer();
-        while (matcher.find()) {
-            String original = matcher.group();
-            matcher.appendReplacement(output,
-                    Matcher.quoteReplacement(pronounce(original)));
-        }
-        matcher.appendTail(output);
-        return output.toString();
+        return input;
     }
 
     private static String pronounce(String original) {
