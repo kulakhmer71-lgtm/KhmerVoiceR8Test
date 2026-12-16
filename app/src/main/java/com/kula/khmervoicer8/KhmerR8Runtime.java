@@ -101,7 +101,8 @@ final class KhmerR8Runtime {
      * sentence-sized requests, then forward each completed native PCM segment
      * immediately instead of waiting for the whole paragraph to synthesize.
      */
-    static boolean synthesizeStreaming(String text, Context context, PcmConsumer consumer) {
+    static boolean synthesizeStreaming(String text, Context context, float speechRateFactor,
+                                       float pitchFactor, PcmConsumer consumer) {
         if (text == null || text.trim().isEmpty() || consumer == null) return false;
         stopRequested = false;
         if (!isAvailable(context)) return false;
@@ -112,7 +113,8 @@ final class KhmerR8Runtime {
             List<String> pieces = splitForNativeSynthesis(text, 180);
             for (int i = 0; i < pieces.size(); i++) {
                 if (stopRequested) return false;
-                byte[] pcm = LegacyTtsSynthesizer.synthesize(active, hmm, pieces.get(i), null);
+                byte[] pcm = LegacyTtsSynthesizer.synthesize(active, hmm, pieces.get(i), null,
+                        speechRateFactor, pitchFactor, 1.0f);
                 if (stopRequested) return false;
                 if (pcm == null || pcm.length == 0 || (pcm.length & 1) != 0) {
                     throw new IOException("Native synthesis returned invalid PCM for sentence "
