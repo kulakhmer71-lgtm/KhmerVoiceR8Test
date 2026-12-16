@@ -10,6 +10,7 @@ import java.util.List;
 import java.text.BreakIterator;
 import java.util.Locale;
 import android.util.Log;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * KHM R8 runtime bridge shared by Android's TextToSpeechService.
@@ -23,7 +24,11 @@ final class KhmerR8Runtime {
     private static volatile AndroidTtsController controller;
     private static volatile String lastError = "KHM R8 runtime has not been initialized.";
     private static volatile boolean ready;
-    private static volatile boolean stopRequested;
+    // The legacy JNI controller is not assumed to be thread-safe. Serialize
+    // complete utterance sessions and use generations so stop() cannot be
+    // accidentally cleared by a request that was waiting for the engine lock.
+    private static final Object SYNTHESIS_LOCK = new Object();
+    private static final AtomicLong STOP_GENERATION = new AtomicLong();
 
     private KhmerR8Runtime() {}
 
@@ -132,8 +137,21 @@ final class KhmerR8Runtime {
      */
     static boolean synthesizeStreaming(String text, Context context, float speechRateFactor,
                                        float pitchFactor, PcmConsumer consumer) {
+        long generation = STOP_GENERATION.get();
+        synchronized (SYNTHESIS_LOCK) {
+            if (isStopped(generation)) return false;
+            return synthesizeStreamingLocked(text, context, speechRateFactor,
+                    pitchFactor, consumer, generation);
+        }
+    }
+
+    private static boolean isStopped(long generation) {
+        return STOP_GENERATION.get() != generation;
+    }
+
+    private static boolean synthesizeStreamingLocked(String text, Context context, float speechRateFactor,
+                                       float pitchFactor, PcmConsumer consumer, long generation) {
         if (text == null || text.trim().isEmpty() || consumer == null) return false;
-        stopRequested = false;
         if (!isAvailable(context)) return false;
         AndroidTtsController active = controller;
         File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
@@ -142,17 +160,17 @@ final class KhmerR8Runtime {
             List<String> pieces = splitForNativeSynthesis(text);
             final boolean[] producedAudio = {false};
             for (int i = 0; i < pieces.size(); i++) {
-                if (stopRequested) return false;
+                if (isStopped(generation)) return false;
                 final int pieceNumber = i + 1;
                 boolean completed = LegacyTtsSynthesizer.synthesizeStreaming(
                         active, hmm, pieces.get(i), null, speechRateFactor, pitchFactor, 1.0f,
-                        () -> stopRequested, pcm -> {
-                            if (stopRequested) return false;
+                        () -> isStopped(generation), pcm -> {
+                            if (isStopped(generation)) return false;
                             producedAudio[0] = true;
                             return consumer.onPcm(pcm);
                         });
                 if (!completed) {
-                    if (stopRequested) return false;
+                    if (isStopped(generation)) return false;
                     throw new IOException("Native sentence session did not complete: "
                             + pieceNumber + "/" + pieces.size());
                 }
@@ -249,18 +267,20 @@ final class KhmerR8Runtime {
     }
 
     static void stop() {
-        // Match the original 6.5 synthesizer cancellation flag. Never delete
-        // the shared JNI controller from onStop while a buffered request runs.
-        stopRequested = true;
+        // Invalidate only the active generation. A later request captures the
+        // new generation; an older request cannot clear its own cancellation.
+        STOP_GENERATION.incrementAndGet();
     }
 
-    static synchronized void close() {
-        AndroidTtsController active = controller;
-        stopRequested = true;
-        controller = null;
-        ready = false;
-        if (active != null) {
-            try { active.close(); } catch (Throwable ignored) {}
+    static void close() {
+        STOP_GENERATION.incrementAndGet();
+        synchronized (SYNTHESIS_LOCK) {
+            AndroidTtsController active = controller;
+            controller = null;
+            ready = false;
+            if (active != null) {
+                try { active.close(); } catch (Throwable ignored) {}
+            }
         }
     }
 
