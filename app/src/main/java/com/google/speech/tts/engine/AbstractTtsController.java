@@ -6,8 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * ARM32 JNI boundary matching the owner class and instance-method ABI used by
- * the supplied Khmer Voice 6.5 native libraries. Protobuf encoding is kept
+ * JNI boundary matching the owner class and instance-method ABI used by
+ * the supplied Khmer Voice 6.5 ARM32/ARM64 native libraries. Protobuf encoding is kept
  * outside this class until the original message graph is ported.
  */
 public abstract class AbstractTtsController implements AutoCloseable {
@@ -39,7 +39,7 @@ public abstract class AbstractTtsController implements AutoCloseable {
     public synchronized boolean init(InputStream pipelineInput, String projectDirectory) {
         if (pipelineInput == null || projectDirectory == null) return false;
         if (!loadJni()) {
-            logError("tts", "Failed to load ARM32 TTS JNI library");
+            logError("tts", "Failed to load the TTS JNI library for this process ABI");
             return false;
         }
         if (controllerRef_ != 0L) delete();
