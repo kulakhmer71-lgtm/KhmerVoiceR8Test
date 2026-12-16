@@ -5,6 +5,11 @@ import android.speech.tts.TextToSpeechService;
 import android.speech.tts.SynthesisRequest;
 import android.speech.tts.SynthesisCallback;
 import android.media.AudioFormat;
+import android.speech.tts.Voice;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /** Android TTS service backed by the recovered Khmer Voice 6.5 ARM32 engine. */
 public final class KhmerVoiceTtsService extends TextToSpeechService {
@@ -35,6 +40,29 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
     @Override public String[] onGetLanguage() {
         return new String[] { LANG, COUNTRY, "" };
+    }
+
+    /** Publish exactly one installed voice: Khmer (Cambodia). */
+    @Override protected Set<Voice> onGetVoices() {
+        Set<Voice> voices = new HashSet<>();
+        if (KhmerR8Runtime.isAvailable(this)) {
+            voices.add(new Voice("km-kh-x-khm-local", new Locale(LANG, COUNTRY),
+                    Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
+                    Collections.<String>emptySet()));
+        }
+        return voices;
+    }
+
+    @Override protected int onLoadVoice(String voiceName) {
+        if (!"km-kh-x-khm-local".equals(voiceName)) {
+            return TextToSpeech.LANG_NOT_SUPPORTED;
+        }
+        return onIsLanguageAvailable(LANG, COUNTRY, "");
+    }
+
+    @Override protected boolean onIsValidVoiceName(String voiceName) {
+        return "km-kh-x-khm-local".equals(voiceName)
+                && KhmerR8Runtime.isAvailable(this);
     }
 
     @Override protected void onSynthesizeText(SynthesisRequest request, SynthesisCallback callback) {
