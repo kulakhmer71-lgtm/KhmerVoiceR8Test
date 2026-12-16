@@ -68,12 +68,12 @@ final class KhmerR8Runtime {
         return validateModel(voice) == null;
     }
 
-    /** Use the locale and ID carried by the real installed voice metadata. */
+    /** This engine contains Khmer (Cambodia) only.
+     * Never let a device locale or optional metadata value relabel it as another
+     * language in Android's TTS voice catalogue.
+     */
     static Locale voiceLocale(Context context) {
-        File metadata = new File(new File(new File(context.getFilesDir(), "voice"),
-                VOICE_FOLDER), "voice_metadata");
-        String tag = VoicePackageInstaller.readVoiceLocale(metadata);
-        return Locale.forLanguageTag(tag == null ? "km-KH" : tag);
+        return Locale.forLanguageTag("km-KH");
     }
 
     static String voiceId(Context context) {
