@@ -1,4 +1,5 @@
 name: Khmer TTS By Kula - Single ARM32 APK
+# Rebuild after Khmer ISO-3 language discovery compatibility fix.
 
 on:
   push:
