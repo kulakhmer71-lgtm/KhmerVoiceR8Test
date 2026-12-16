@@ -1,0 +1,94 @@
+name: Inspect original Khmer Voice 6.5 JNI protobuf
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["work/khm-r8-native-engine"]
+    paths:
+      - "incoming/khmer-voice-6.5.apk"
+      - ".github/workflows/inspect-legacy-protobuf.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download JADX
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip \
+            -o /tmp/jadx.zip
+          mkdir -p /tmp/jadx
+          unzip -q /tmp/jadx.zip -d /tmp/jadx
+          test -x /tmp/jadx/bin/jadx
+
+      - name: Decompile original Khmer Voice 6.5 APK
+        run: |
+          set -euo pipefail
+          test -s incoming/khmer-voice-6.5.apk
+          /tmp/jadx/bin/jadx --show-bad-code --no-res -d /tmp/khm65-src incoming/khmer-voice-6.5.apk
+
+      - name: Collect exact JNI call chain and protobuf classes
+        run: |
+          set -euo pipefail
+          mkdir -p legacy-proto-audit/sources
+          SRC=/tmp/khm65-src/sources
+          REPORT=legacy-proto-audit/REPORT.txt
+
+          {
+            echo "KHMER VOICE 6.5 - ORIGINAL JNI / PROTOBUF AUDIT"
+            echo "APK SHA256:"
+            sha256sum incoming/khmer-voice-6.5.apk
+            echo
+            echo "=== JNI declaration and invocation references ==="
+            grep -R -n -E "jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered|initBufferedSession|readBuffered|finalizeBufferedSession" "$SRC" || true
+            echo
+            echo "=== SynthesisEngineSpecificRequest references ==="
+            grep -R -n -E "SynthesisEngineSpecificRequest|application/vnd.google.proto|SynthesisRequest|SynthesisResponse" "$SRC" || true
+            echo
+            echo "=== Classes mentioning Greco / buffered synthesis ==="
+            grep -R -l -E "jniSyncSetupBuffered|initBufferedSession|SynthesisEngineSpecificRequest" "$SRC" || true
+          } > "$REPORT"
+
+          # Preserve the complete decompiled controller and every class that
+          # directly calls the buffered JNI methods or names the proto MIME type.
+          grep -R -l -E "jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered|initBufferedSession|SynthesisEngineSpecificRequest" "$SRC"             | while IFS= read -r file; do
+                rel="${file#"$SRC"/}"
+                mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
+                cp "$file" "legacy-proto-audit/sources/$rel"
+              done
+
+          # Keep the original class owner even if its methods were not matched by grep.
+          find "$SRC" -type f -name 'AbstractTtsController.java' -print -exec sh -c '
+            for file do
+              rel="${file#"$1"/}"
+              mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
+              cp "$file" "legacy-proto-audit/sources/$rel"
+            done
+          ' sh "$SRC" {} +
+
+          test -s "$REPORT"
+          test "$(find legacy-proto-audit/sources -type f | wc -l)" -gt 0
+          (cd legacy-proto-audit && zip -qr ../legacy-proto-audit.zip .)
+
+      - name: Upload decompiled protocol evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: KhmerVoice65-original-JNI-protobuf-audit
+          path: |
+            legacy-proto-audit.zip
+            legacy-proto-audit/REPORT.txt
+          if-no-files-found: error
+          retention-days: 30
