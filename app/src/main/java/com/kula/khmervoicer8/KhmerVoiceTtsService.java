@@ -21,7 +21,10 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
     @Override public void onCreate() {
         super.onCreate();
-        KhmerR8Runtime.inspect(this);
+        // Do not load or initialize the legacy JNI engine while Android is
+        // discovering supported languages/voices. A native failure here can
+        // kill the TTS service before km-KH is published to system settings.
+        // KhmerR8Runtime initializes lazily on the first synthesis request.
     }
 
     @Override public int onIsLanguageAvailable(String lang, String country, String variant) {
