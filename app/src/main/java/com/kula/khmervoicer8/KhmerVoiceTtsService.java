@@ -81,7 +81,12 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
             callback.done();
             return;
         }
-        int start = callback.start(SAMPLE_RATE, AudioFormat.ENCODING_PCM_16BIT, 1);
+        int userRatePercent = getSharedPreferences("khmer_tts_settings", MODE_PRIVATE)
+                .getInt("speech_rate_percent", 100);
+        int talkBackRatePercent = Math.max(10, request.getSpeechRate());
+        int effectiveSampleRate = Math.max(8000, Math.min(48000,
+                SAMPLE_RATE * talkBackRatePercent * userRatePercent / 10000));
+        int start = callback.start(effectiveSampleRate, AudioFormat.ENCODING_PCM_16BIT, 1);
         if (start != TextToSpeech.SUCCESS) {
             callback.error();
             callback.done();
