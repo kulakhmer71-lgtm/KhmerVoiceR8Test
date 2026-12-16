@@ -42,7 +42,7 @@ jobs:
           test -s incoming/khmer-voice-6.5.apk
           /tmp/jadx/bin/jadx --show-bad-code --no-res -d /tmp/khm65-src incoming/khmer-voice-6.5.apk
 
-      - name: Collect exact JNI call chain and protobuf classes
+      - name: Collect exact JNI call chain, voice catalog and speech flow
         run: |
           set -euo pipefail
           mkdir -p legacy-proto-audit/sources
@@ -57,37 +57,24 @@ jobs:
             echo "=== JNI declaration and invocation references ==="
             grep -R -n -E "jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered|initBufferedSession|readBuffered|finalizeBufferedSession" "$SRC" || true
             echo
-            echo "=== SynthesisEngineSpecificRequest references ==="
-            grep -R -n -E "SynthesisEngineSpecificRequest|application/vnd.google.proto|SynthesisRequest|SynthesisResponse" "$SRC" || true
-            echo
-            echo "=== Classes mentioning Greco / buffered synthesis ==="
-            grep -R -l -E "jniSyncSetupBuffered|initBufferedSession|SynthesisEngineSpecificRequest" "$SRC" || true
-            echo
             echo "=== Original TTS language / voice discovery implementation ==="
-            grep -R -n -E "onGetVoices|onGetLanguage|onIsLanguageAvailable|onGetDefaultVoiceNameFor|onLoadVoice|onIsValidVoiceName|TextToSpeechService|setLanguage|Locale\\.forLanguageTag|Voice\\(" "$SRC" || true
+            grep -R -n -E "onGetVoices|onGetLanguage|onIsLanguageAvailable|onGetDefaultVoiceNameFor|onLoadVoice|onIsValidVoiceName|TextToSpeechService|setLanguage|Voice\(" "$SRC" || true
             echo
             echo "=== Original synthesis queue / chunk / callback implementation ==="
-            grep -R -n -E "onSynthesizeText|SynthesisCallback|audioAvailable|speak\\(|synthesize|UtteranceProgressListener|onDone|onError|stop\\(" "$SRC" || true
+            grep -R -n -E "onSynthesizeText|SynthesisCallback|audioAvailable|synthesize|BreakIterator" "$SRC" || true
+            echo
+            echo "=== Original APK native ABI inventory ==="
+            unzip -l incoming/khmer-voice-6.5.apk | grep -E 'lib/[^/]+/[^/]+\.so$' || true
+            echo
+            echo "=== Voice metadata files bundled in source APK ==="
+            unzip -l incoming/khmer-voice-6.5.apk | grep -Ei 'voice_metadata|km-kh|metadata.*pb|voice.*pb' | head -100 || true
+            echo
+            echo "=== Original speech-rate and text-normalization helpers ==="
+            grep -R -n -E "static float a\(float|BreakIterator|class atj|class ati" "$SRC/defpackage" || true
           } > "$REPORT"
 
-          # Preserve the complete decompiled controller and every class that
-          # directly calls the buffered JNI methods or names the proto MIME type.
-          grep -R -l -E "jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered|initBufferedSession|SynthesisEngineSpecificRequest" "$SRC"             | while IFS= read -r file; do
-                rel="${file#"$SRC"/}"
-                mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
-                cp "$file" "legacy-proto-audit/sources/$rel"
-              done
-
-          # Preserve original classes that define language/voice discovery and synthesis flow.
-          grep -R -l -E "onGetVoices|onGetLanguage|onIsLanguageAvailable|onGetDefaultVoiceNameFor|onLoadVoice|onIsValidVoiceName|TextToSpeechService|onSynthesizeText|SynthesisCallback|audioAvailable" "$SRC" \
-            | while IFS= read -r file; do
-                rel="${file#"$SRC"/}"
-                mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
-                cp "$file" "legacy-proto-audit/sources/$rel"
-              done
-
-          # Keep the exact original catalog, locale conversion, engine selection,
-          # callback forwarding, and TTS service classes for side-by-side porting.
+          # Preserve original JNI, voice catalog, locale, request, text segmentation,
+          # engine selection and callback classes for direct side-by-side review.
           for name in GoogleTTSService.java GoogleTTSApplication.java AbstractTtsController.java \
                       apu.java aor.java asf.java apb.java apd.java aqi.java aon.java \
                       ape.java asb.java apg.java aoz.java arb.java ati.java atg.java apf.java \
@@ -100,41 +87,6 @@ jobs:
             done
           done
 
-          # Keep the original class owner even if its methods were not matched by grep.
-          find "$SRC" -type f -name 'AbstractTtsController.java' -print -exec sh -c '
-            for file do
-              rel="${file#"$1"/}"
-              mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
-              cp "$file" "legacy-proto-audit/sources/$rel"
-            done
-          ' sh "$SRC" {} +
-
-          echo >> "$REPORT"
-          echo "=== Original speech-rate conversion and text-normalization call chain ===" >> "$REPORT"
-          grep -R -n -E "static float a\\(int|static .* a\\(int|speechRate|BreakIterator|class atj|class atm|class ath" "$SRC/defpackage" || true
-          echo
-          echo "=== Original text normalization / segmentation implementation ===" >> "$REPORT"
-          grep -R -n -E "class ati|static .* a\\(CharSequence|BreakIterator|SentenceIterator|sentence|token" "$SRC/defpackage" || true
-          echo
-          echo "=== Original APK native ABI inventory ==="
-          unzip -l incoming/khmer-voice-6.5.apk | grep -E 'lib/[^/]+/[^/]+\\.so          unzip -l incoming/khmer-voice-6.5.apk | grep -Ei 'voice_metadata|km-kh|metadata.*pb|voice.*pb' | head -100 || true
-          test -s "$REPORT"
-          test "$(find legacy-proto-audit/sources -type f | wc -l)" -gt 0
-          (cd legacy-proto-audit && zip -qr ../legacy-proto-audit.zip .)
-
-      - name: Upload decompiled protocol evidence
-        uses: actions/upload-artifact@v4
-        with:
-          name: KhmerVoice65-original-JNI-protobuf-audit
-          path: |
-            legacy-proto-audit.zip
-            legacy-proto-audit/REPORT.txt
-          if-no-files-found: error
-          retention-days: 30
- || true
-          echo
-          echo "=== Voice metadata files bundled in source APK ==="
-          unzip -l incoming/khmer-voice-6.5.apk | grep -Ei 'voice_metadata|km-kh|metadata.*pb|voice.*pb' | head -100 || true
           test -s "$REPORT"
           test "$(find legacy-proto-audit/sources -type f | wc -l)" -gt 0
           (cd legacy-proto-audit && zip -qr ../legacy-proto-audit.zip .)
