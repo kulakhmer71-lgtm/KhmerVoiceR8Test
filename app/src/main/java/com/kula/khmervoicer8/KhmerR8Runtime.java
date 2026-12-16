@@ -158,7 +158,12 @@ final class KhmerR8Runtime {
                 VOICE_FOLDER), "hmm");
         try {
             List<String> pieces = splitForNativeSynthesis(text);
-            final boolean[] producedAudio = {false};
+            // Buffer the complete utterance before playback. The legacy JNI
+            // controller may need noticeable time to open each new sentence
+            // session; forwarding sentence audio immediately made that setup
+            // time audible as long gaps between otherwise adjacent sentences.
+            ByteArrayOutputStream utterance = new ByteArrayOutputStream();
+            boolean producedAudio = false;
             for (int i = 0; i < pieces.size(); i++) {
                 if (isStopped(generation)) return false;
                 final int pieceNumber = i + 1;
@@ -166,17 +171,38 @@ final class KhmerR8Runtime {
                         active, hmm, pieces.get(i), null, speechRateFactor, pitchFactor, 1.0f,
                         () -> isStopped(generation), pcm -> {
                             if (isStopped(generation)) return false;
-                            producedAudio[0] = true;
-                            return consumer.onPcm(pcm);
+                            if (utterance.size() + pcm.length > 16 * 1024 * 1024) {
+                                throw new IllegalStateException(
+                                        "Combined utterance exceeded 16 MiB safety limit");
+                            }
+                            utterance.write(pcm, 0, pcm.length);
+                            return true;
                         });
                 if (!completed) {
                     if (isStopped(generation)) return false;
                     throw new IOException("Native sentence session did not complete: "
                             + pieceNumber + "/" + pieces.size());
                 }
+                producedAudio = true;
+                if (i + 1 < pieces.size()) {
+                    int pauseBytes = SAMPLE_RATE * pauseAfterSentenceMs(pieces.get(i)) / 1000 * 2;
+                    if (utterance.size() + pauseBytes > 16 * 1024 * 1024) {
+                        throw new IOException("Combined utterance exceeded 16 MiB pause safety limit");
+                    }
+                    for (int p = 0; p < pauseBytes; p++) utterance.write(0);
+                }
             }
-            if (!producedAudio[0]) {
+            if (!producedAudio || utterance.size() == 0) {
                 throw new IOException("Native engine completed all sentence sessions without PCM audio");
+            }
+            byte[] audio = utterance.toByteArray();
+            final int outputChunk = 4096;
+            for (int offset = 0; offset < audio.length; offset += outputChunk) {
+                if (isStopped(generation)) return false;
+                int count = Math.min(outputChunk, audio.length - offset);
+                byte[] chunk = new byte[count];
+                System.arraycopy(audio, offset, chunk, 0, count);
+                if (!consumer.onPcm(chunk)) return false;
             }
             lastError = "";
             return true;
@@ -216,6 +242,18 @@ final class KhmerR8Runtime {
             Log.e("KhmerR8Runtime", lastError, error);
             return null;
         }
+    }
+
+    /** Choose a natural short pause from the punctuation at a sentence boundary. */
+    static int pauseAfterSentenceMs(String sentence) {
+        if (sentence == null || sentence.trim().isEmpty()) return 100;
+        String value = sentence.trim();
+        char last = value.charAt(value.length() - 1);
+        if (last == '។' || last == '៕' || last == '.' || last == '!' || last == '?'
+                || last == '…') return 260;
+        if (last == ';' || last == ':' || last == '៖') return 180;
+        if (last == ',' || last == '،') return 120;
+        return 100;
     }
 
     /**
