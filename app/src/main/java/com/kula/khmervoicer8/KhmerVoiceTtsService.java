@@ -159,8 +159,11 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         }
 
         final boolean[] callbackFailed = {false};
+        // Prepare English words and isolated letter names, then pass the mixed
+        // Khmer-English utterance through this same legacy KHM synthesis engine.
+        final String synthesisText = EnglishUsPronunciation.prepare(requestedText.toString());
         boolean completed = KhmerR8Runtime.synthesizeStreaming(
-                requestedText.toString(), this, nativeSpeed, 1.0f, pcm -> {
+                synthesisText, this, nativeSpeed, 1.0f, pcm -> {
                     if (stopGeneration.get() != requestGeneration || callbackFailed[0]) return false;
                     int offset = 0;
                     while (offset < pcm.length && stopGeneration.get() == requestGeneration) {
