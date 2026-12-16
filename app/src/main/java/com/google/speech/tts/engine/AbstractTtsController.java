@@ -17,7 +17,7 @@ public abstract class AbstractTtsController implements AutoCloseable {
 
     private native long jniConstruct();
     private native void jniDelete(long handle);
-    private native boolean jniInit(long handle, String pipeline, String projectDirectory);
+    private native boolean jniInit(long handle, byte[] pipeline, String projectDirectory);
     private native void jniSyncFinalizeBuffered(long sessionHandle);
     private native byte[] jniSyncReadBuffered(long handle, long sessionHandle);
     private native long jniSyncSetupBuffered(long handle, byte[] synthesisRequest,
@@ -49,7 +49,7 @@ public abstract class AbstractTtsController implements AutoCloseable {
             return false;
         }
         try {
-            isInitialized_ = jniInit(controllerRef_, readUtf8(pipelineInput), projectDirectory);
+            isInitialized_ = jniInit(controllerRef_, readBytes(pipelineInput), projectDirectory);
             if (!isInitialized_) logError("tts", "Native engine rejected pipeline/project");
             return isInitialized_;
         } catch (IOException | RuntimeException error) {
@@ -98,11 +98,11 @@ public abstract class AbstractTtsController implements AutoCloseable {
         delete();
     }
 
-    private static String readUtf8(InputStream input) throws IOException {
+    private static byte[] readBytes(InputStream input) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream(PIPELINE_BUFFER_INITIAL_SIZE);
         byte[] buffer = new byte[2048];
         int count;
         while ((count = input.read(buffer)) > 0) output.write(buffer, 0, count);
-        return output.toString("UTF-8");
+        return output.toByteArray();
     }
 }
