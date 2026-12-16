@@ -66,10 +66,10 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         return new String[] { khmer.getISO3Language(), khmer.getISO3Country(), "" };
     }
 
-    /** Tell Android which voice should be selected for the Khmer (Cambodia) locale. */
+    /** Select the single published offline Khmer voice as the locale default. */
     @Override public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
         return onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED
-                ? null : KhmerR8Runtime.voiceLocale(this).toLanguageTag() + "-language";
+                ? null : KhmerR8Runtime.voiceId(this) + "-local";
     }
 
     /** Publish exactly one voice in this engine: Khmer (Cambodia).
@@ -80,24 +80,19 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         List<Voice> voices = new ArrayList<>();
         Locale khmer = KhmerR8Runtime.voiceLocale(this);
 
-        // Match the original 6.5 catalog: an offline voice ID ending in
-        // "-local" plus the locale-derived "-language" alias. Android gets
-        // the real Locale("km","KH") and localizes its language name itself;
-        // do not fake a Khmer display name as a third voice ID.
+        // Publish only the actual offline KHM R8 voice. The old "-language"
+        // alias remains accepted by onLoadVoice()/onIsValidVoiceName() for
+        // compatibility, but publishing it creates a duplicate km-KH entry
+        // in Android's voice picker on some devices.
         boolean modelInstalled = KhmerR8Runtime.hasValidModelFiles(this);
         Set<String> localFeatures = modelInstalled
                 ? new java.util.HashSet<>(java.util.Arrays.asList(
                         "networkTimeoutMs", "networkRetriesCount"))
                 : new java.util.HashSet<>(java.util.Arrays.asList(
                         "notInstalled", "networkTimeoutMs", "networkRetriesCount"));
-        Set<String> languageFeatures = new java.util.HashSet<>(localFeatures);
-        languageFeatures.add("legacySetLanguageVoice");
         String localVoiceId = KhmerR8Runtime.voiceId(this) + "-local";
-        String languageVoiceId = khmer.toLanguageTag() + "-language";
         voices.add(new Voice(localVoiceId, khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, localFeatures));
-        voices.add(new Voice(languageVoiceId, khmer,
-                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, languageFeatures));
         return voices;
     }
 
