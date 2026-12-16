@@ -1,25 +1,22 @@
 package com.kula.khmervoicer8;
 
 import android.content.Context;
+import com.google.android.tts.local.greco3.AndroidTtsController;
 import java.io.File;
+import java.io.IOException;
 
 /**
- * Safe KHM R8 resource checker.
- *
- * The recovered Khmer Voice 6.5 ARM32 JNI controller is experimental and has
- * not passed a real device synthesis test. Do not construct or call it from the
- * main app process: a native crash cannot be caught by Java exception handlers.
- * Keep the UI responsive and report the engine as unavailable until the JNI
- * request/response ABI and R8 model compatibility are verified.
+ * KHM R8 runtime bridge shared by Android's TextToSpeechService.
+ * The controller is initialized and used in the dedicated TTS service process.
  */
 final class KhmerR8Runtime {
     static final String VOICE_ID = "km-kh-x-khm";
     static final String VOICE_FOLDER = "km-kh-x-khm_8";
+    private static final int SAMPLE_RATE = 22050;
 
-    private static final String NOT_READY =
-            "KHM R8 voice data is present, but the experimental Khmer Voice 6.5 "
-            + "native synthesis bridge is disabled to prevent an app crash. "
-            + "Real Khmer PCM synthesis is not yet verified.";
+    private static volatile AndroidTtsController controller;
+    private static volatile String lastError = "KHM R8 runtime has not been initialized.";
+    private static volatile boolean ready;
 
     private KhmerR8Runtime() {}
 
@@ -37,37 +34,87 @@ final class KhmerR8Runtime {
         }
     }
 
-    static synchronized Status inspect(Context context) {
+    static Status inspect(Context context) {
         File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
         String problem = validateModel(voice);
         if (problem != null) {
-            return new Status(false, false, false,
-                    "KHM R8 model invalid or incomplete: " + problem);
+            ready = false;
+            lastError = "KHM R8 model invalid or incomplete: " + problem;
+            return new Status(false, false, false, lastError);
         }
-        // Deliberately do not load the recovered ARM32 JNI library or invoke
-        // jniConstruct/jniInit/jniSyncSetupBuffered from the app process.
-        return new Status(true, false, false, NOT_READY);
+        boolean ok = initialize(context, voice);
+        return new Status(true, ok, ok, ok
+                ? "KHM R8 native synthesis bridge initialized for Android TTS."
+                : lastError);
     }
 
-    static synchronized boolean isAvailable(Context context) {
-        return false;
+    static boolean isAvailable(Context context) {
+        if (ready && controller != null && controller.isInitialized()) return true;
+        File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
+        if (validateModel(voice) != null) return false;
+        return initialize(context, voice);
     }
 
-    static synchronized byte[] synthesize(String text, Context context) {
-        // Synthesis stays disabled until the native bridge is verified.
-        return null;
+    private static synchronized boolean initialize(Context context, File voice) {
+        if (ready && controller != null && controller.isInitialized()) return true;
+        try {
+            File hmm = new File(voice, "hmm");
+            File pipeline = new File(hmm, "pipeline");
+            if (!pipeline.isFile() || pipeline.length() == 0) {
+                throw new IOException("KHM R8 hmm/pipeline is missing");
+            }
+            AndroidTtsController candidate = controller;
+            if (candidate == null) {
+                candidate = new AndroidTtsController(context.getApplicationContext());
+                controller = candidate;
+            }
+            if (!candidate.isInitialized()
+                    && !candidate.init(pipeline.getAbsolutePath(), hmm.getAbsolutePath())) {
+                throw new IOException("Khmer Voice 6.5 native engine rejected the KHM R8 pipeline");
+            }
+            ready = candidate.isInitialized();
+            if (!ready) throw new IOException("Native controller did not enter initialized state");
+            lastError = "";
+            return true;
+        } catch (Throwable error) {
+            ready = false;
+            lastError = "KHM R8 initialization failed: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " - " + error.getMessage());
+            return false;
+        }
     }
 
-    static synchronized String lastError() {
-        return NOT_READY;
+    static byte[] synthesize(String text, Context context) {
+        if (text == null || text.trim().isEmpty()) return null;
+        if (!isAvailable(context)) return null;
+        AndroidTtsController active = controller;
+        try {
+            File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
+                    VOICE_FOLDER), "hmm");
+            return LegacyTtsSynthesizer.synthesize(active, hmm, text, null);
+        } catch (IOException | RuntimeException error) {
+            lastError = "KHM R8 synthesis failed: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " - " + error.getMessage());
+            return null;
+        }
     }
 
-    static synchronized void stop() {
-        // No native synthesis session is started in this safe diagnostic build.
+    static String lastError() {
+        return lastError;
+    }
+
+    static void stop() {
+        // TextToSpeechService signals cancellation through SynthesisCallback.
+        // Do not close the shared JNI controller while another request is active.
     }
 
     static synchronized void close() {
-        // No native controller is created in this safe diagnostic build.
+        AndroidTtsController active = controller;
+        controller = null;
+        ready = false;
+        if (active != null) {
+            try { active.close(); } catch (Throwable ignored) {}
+        }
     }
 
     private static String validateModel(File voice) {
