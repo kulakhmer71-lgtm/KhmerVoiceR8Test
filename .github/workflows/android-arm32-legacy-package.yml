@@ -92,3 +92,5 @@ jobs:
 # Rebuild after canonical km-KH TTS voice discovery fix.
 
 # Rebuild with Android TTS voice discovery diagnostics.
+
+# Rebuild after SonicAudioProcessor API compatibility fix.
