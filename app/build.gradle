@@ -17,7 +17,7 @@ android {
     }
 
     namespace 'com.kula.khmervoicer8'
-    compileSdk 37
+    compileSdk 36
     ndkVersion "27.2.12479018"
 
     def arm32OnlyBuild = project.hasProperty('arm32Only') && project.property('arm32Only').toString() == 'true'
@@ -26,8 +26,8 @@ android {
         applicationId 'com.kula.khmervoicer8'
         // Android 8.0 Oreo (API 26) is the minimum supported release.
         minSdk 26
-        // Target Android 17 (API 37); validate forward compatibility on Android 18 Beta.
-        targetSdk 37
+        // Target Android 16 (API 36); use the currently available stable Android SDK platform.
+        targetSdk 36
         versionCode 4
         versionName '0.4-android17-screenreader'
 
