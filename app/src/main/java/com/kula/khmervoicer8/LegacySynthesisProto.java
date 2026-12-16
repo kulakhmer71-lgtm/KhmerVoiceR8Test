@@ -34,16 +34,39 @@ final class LegacySynthesisProto {
      * it in bix.repeated biw field 1. This is the serialized bix request.
      */
     static byte[] textRequest(String text) {
+        return textRequest(text, 1.0f, 1.0f, 1.0f);
+    }
+
+    /**
+     * Mirrors original 6.5 ati/apg request construction:
+     * biw.field20 carries bjd { pitch=field2, speech-rate=field3, gain=field6 };
+     * bix.field8 carries request gain and bix.field9 is explicitly false.
+     */
+    static byte[] textRequest(String text, float speechRateFactor,
+                              float pitchFactor, float gain) {
         if (text == null) throw new IllegalArgumentException("Text is required");
+        if (!Float.isFinite(speechRateFactor) || !Float.isFinite(pitchFactor)
+                || !Float.isFinite(gain) || speechRateFactor <= 0
+                || pitchFactor <= 0 || gain <= 0) {
+            throw new IllegalArgumentException("Invalid native speech parameters");
+        }
         byte[] textUtf8 = text.getBytes(StandardCharsets.UTF_8);
-        byte[] biw = messageField(1, textUtf8);
+
+        ByteArrayOutputStream bjd = new ByteArrayOutputStream();
+        writeFloatField(bjd, 2, pitchFactor);
+        writeFloatField(bjd, 3, speechRateFactor);
+        writeFloatField(bjd, 6, gain);
+
+        ByteArrayOutputStream biw = new ByteArrayOutputStream();
+        byte[] textField = messageField(1, textUtf8);
+        biw.write(textField, 0, textField.length);
+        byte[] settingsField = messageField(20, bjd.toByteArray());
+        biw.write(settingsField, 0, settingsField.length);
+
         ByteArrayOutputStream bix = new ByteArrayOutputStream();
-        // Original 6.5 ati.a() sets bix.field8 to the requested audio gain
-        // (1.0 for the normal/default request) and explicitly sets field9=false.
-        writeVarint(bix, 10); // bix field 1: repeated biw text item
-        writeVarint(bix, biw.length);
-        bix.write(biw, 0, biw.length);
-        writeFloatField(bix, 8, 1.0f);
+        byte[] itemField = messageField(1, biw.toByteArray());
+        bix.write(itemField, 0, itemField.length);
+        writeFloatField(bix, 8, gain);
         writeVarintField(bix, 9, 0);
         return bix.toByteArray();
     }
