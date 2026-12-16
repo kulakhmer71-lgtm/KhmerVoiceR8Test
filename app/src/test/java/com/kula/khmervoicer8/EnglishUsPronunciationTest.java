@@ -49,6 +49,21 @@ public class EnglishUsPronunciationTest {
         assertTrue(curly.contains("ដោនត"));
     }
 
+    @Test public void commonWordsFromLanguagePickerArePronouncedAsWholeWords() {
+        String result = EnglishUsPronunciation.prepare("Welcome to Khmer TTS settings");
+        assertTrue(result.contains("វែលខឹម"));
+        assertTrue(result.contains("ខ្មែរ"));
+        assertTrue(result.contains("សេតធីងស"));
+        assertFalse(result.contains("ដាប់បលយូ"));
+    }
+
+    @Test public void commonTechnicalWordsAreInTheReviewedLexicon() {
+        String result = EnglishUsPronunciation.prepare("compatibility pronunciation dictionary");
+        assertTrue(result.contains("ខឹមផែធីប៊ីលីធី"));
+        assertTrue(result.contains("ប្រណាន់ស៊ីអេសិន"));
+        assertTrue(result.contains("ឌិកសិនេរី"));
+    }
+
     @Test public void punctuationIsPreserved() {
         String result = EnglishUsPronunciation.prepare("Hello, how are you?");
         assertTrue(result.contains(","));
