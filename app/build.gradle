@@ -11,8 +11,8 @@ def releaseKeyPassword = System.getenv("KEY_PASSWORD")
 android {
     sourceSets {
         main {
-            // Bundle the verified KHM R8 archive in the APK; no Google download required.
-            assets.srcDir rootProject.file('incoming')
+            // Only the KHM R8 ZIP is staged as an APK asset; never bundle the source APK.
+            assets.srcDir layout.buildDirectory.dir('generated/khmR8Assets')
         }
     }
 
@@ -73,6 +73,18 @@ android {
             version '3.31.6'
         }
     }
+}
+
+
+// Stage only the verified KHM R8 archive as an APK asset.
+def bundledKhmR8AssetsDir = layout.buildDirectory.dir('generated/khmR8Assets')
+tasks.register('prepareBundledKhmR8Assets', Copy) {
+    from(rootProject.file('incoming/khm-r8.zip'))
+    into(bundledKhmR8AssetsDir)
+    rename { 'khm-r8.zip' }
+}
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('prepareBundledKhmR8Assets')
 }
 
 dependencies {
