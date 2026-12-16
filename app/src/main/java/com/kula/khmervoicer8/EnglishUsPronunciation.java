@@ -19,6 +19,10 @@ final class EnglishUsPronunciation {
     private static final Pattern LATIN_WORD =
             Pattern.compile("[A-Za-z]+(?:['’][A-Za-z]+)?");
     private static final Pattern ALL_CAPS = Pattern.compile("[A-Z]{2,5}");
+    private static final java.util.Set<String> INITIALISMS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "ABC", "API", "CPU", "DVD", "GPS", "HTML", "ID", "PDF", "RAM", "SMS",
+            "TV", "USB", "USA", "USB", "URL", "USB", "VIP", "WiFi".toUpperCase(Locale.US)
+    ));
 
     private static final Map<String, String> WORDS = new HashMap<>();
     private static final String[] LETTER_NAMES = {
@@ -107,7 +111,9 @@ final class EnglishUsPronunciation {
 
         // Only explicit all-capital abbreviations are letter-named. Ordinary
         // unknown words are sent through the pronunciation rules below.
-        if (ALL_CAPS.matcher(original).matches()) return spellAbbreviation(original);
+        if (ALL_CAPS.matcher(original).matches() && INITIALISMS.contains(original)) {
+            return spellAbbreviation(original);
+        }
 
         String contraction = contraction(lower);
         if (contraction != null) return contraction;
