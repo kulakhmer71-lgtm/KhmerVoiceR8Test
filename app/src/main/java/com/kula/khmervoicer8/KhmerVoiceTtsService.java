@@ -14,13 +14,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Android TTS service backed by the recovered Khmer TTS By Kula engine (KHM R8 data). */
 public final class KhmerVoiceTtsService extends TextToSpeechService {
     private static final String LANG = "km";
     private static final String COUNTRY = "KH";
     private static final int SAMPLE_RATE = 22050;
-    private volatile boolean stopped;
+    private final AtomicLong stopGeneration = new AtomicLong();
 
     @Override public void onCreate() {
         super.onCreate();
@@ -131,7 +132,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     @Override protected void onSynthesizeText(SynthesisRequest request, SynthesisCallback callback) {
-        stopped = false;
+        final long requestGeneration = stopGeneration.get();
         CharSequence requestedText = request.getCharSequenceText();
         if (requestedText == null || requestedText.length() == 0) {
             callback.error();
@@ -165,9 +166,9 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         final boolean[] callbackFailed = {false};
         boolean completed = KhmerR8Runtime.synthesizeStreaming(
                 requestedText.toString(), this, nativeSpeed, 1.0f, pcm -> {
-                    if (stopped || callbackFailed[0]) return false;
+                    if (stopGeneration.get() != requestGeneration || callbackFailed[0]) return false;
                     int offset = 0;
-                    while (offset < pcm.length && !stopped) {
+                    while (offset < pcm.length && stopGeneration.get() == requestGeneration) {
                         int count = Math.min(maxChunk, pcm.length - offset);
                         int result = callback.audioAvailable(pcm, offset, count);
                         if (result != TextToSpeech.SUCCESS) {
@@ -176,13 +177,13 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                         }
                         offset += count;
                     }
-                    return !stopped && !callbackFailed[0];
+                    return stopGeneration.get() == requestGeneration && !callbackFailed[0];
                 });
 
-        if (!completed && !stopped && !callbackFailed[0]) {
+        if (!completed && stopGeneration.get() == requestGeneration && !callbackFailed[0]) {
             Log.e("KhmerTTS", KhmerR8Runtime.lastError());
             callback.error();
-        } else if (callbackFailed[0] || stopped) {
+        } else if (callbackFailed[0] || stopGeneration.get() != requestGeneration) {
             callback.error();
         }
         callback.done();
@@ -222,7 +223,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
 
     @Override protected void onStop() {
-        stopped = true;
+        stopGeneration.incrementAndGet();
         KhmerR8Runtime.stop();
     }
 
