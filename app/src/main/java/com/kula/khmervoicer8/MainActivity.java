@@ -25,6 +25,11 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.EditText;
+import android.text.InputType;
+import android.app.AlertDialog;
+import android.speech.tts.UtteranceProgressListener;
+import java.io.FileInputStream;
 import androidx.core.content.ContextCompat;
 import android.speech.tts.TextToSpeech;
 import java.util.Locale;
@@ -42,6 +47,10 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView runtimeStatus;
     private TextToSpeech selfTestTts;
+    private TextToSpeech exportTts;
+    private boolean exportTtsReady = false;
+    private EditText speechInput;
+    private File pendingWav;
     private final Handler main = new Handler(Looper.getMainLooper());
     private DownloadManager downloadManager;
     private long activeDownloadId = -1L;
@@ -192,6 +201,33 @@ public class MainActivity extends Activity {
         }
     };
 
+
+    @Override protected void attachBaseContext(Context newBase) {
+        android.content.SharedPreferences prefs = newBase.getSharedPreferences("khmer_tts_settings", Context.MODE_PRIVATE);
+        String selected = prefs.getString("app_language", "system");
+        android.content.res.Configuration config = new android.content.res.Configuration(newBase.getResources().getConfiguration());
+        Locale chosen = config.locale == null ? Locale.getDefault() : config.locale;
+        if ("km".equals(selected)) chosen = new Locale("km", "KH");
+        else if ("en".equals(selected)) chosen = Locale.ENGLISH;
+        Locale.setDefault(chosen);
+        config.setLocale(chosen);
+        super.attachBaseContext(newBase.createConfigurationContext(config));
+    }
+
+    private boolean isEnglishUi() {
+        Locale current = getResources().getConfiguration().locale;
+        return current != null && "en".equalsIgnoreCase(current.getLanguage());
+    }
+
+    private String tx(String khmer, String english) {
+        return isEnglishUi() ? english : khmer;
+    }
+
+    private void chooseAppLanguage(String language) {
+        getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).edit().putString("app_language", language).apply();
+        recreate();
+    }
+
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
@@ -207,19 +243,41 @@ public class MainActivity extends Activity {
         title.setTextSize(25);
         content.addView(title);
         TextView intro = new TextView(this);
-        intro.setText("អាចនាំចូលកញ្ចប់ Khmer TTS By Kula ពីឯកសារក្នុងទូរស័ព្ទ ឬទាញយកតាមប្រព័ន្ធ Android។");
+        intro.setText(tx("អាចនាំចូលកញ្ចប់ Khmer TTS By Kula ពីឯកសារក្នុងទូរស័ព្ទ ឬទាញយកតាមប្រព័ន្ធ Android។","Import the Khmer TTS By Kula voice package from your phone or download it using Android."));
         intro.setTextSize(17);
         content.addView(intro);
+
+        TextView languageTitle = new TextView(this);
+        languageTitle.setText(tx("ភាសាកម្មវិធី","App language"));
+        languageTitle.setTextSize(18);
+        content.addView(languageTitle);
+        LinearLayout languageRow = new LinearLayout(this);
+        languageRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button khmerLanguage = new Button(this);
+        khmerLanguage.setText("ខ្មែរ");
+        khmerLanguage.setContentDescription("ប្ដូរភាសាកម្មវិធីទៅខ្មែរ");
+        khmerLanguage.setOnClickListener(v -> chooseAppLanguage("km"));
+        languageRow.addView(khmerLanguage, new LinearLayout.LayoutParams(0, -2, 1));
+        Button englishLanguage = new Button(this);
+        englishLanguage.setText("English");
+        englishLanguage.setContentDescription("Switch app language to English");
+        englishLanguage.setOnClickListener(v -> chooseAppLanguage("en"));
+        languageRow.addView(englishLanguage, new LinearLayout.LayoutParams(0, -2, 1));
+        content.addView(languageRow);
+        Button systemLanguage = new Button(this);
+        systemLanguage.setText(tx("ប្រើភាសាតាមប្រព័ន្ធទូរស័ព្ទ","Follow phone language"));
+        systemLanguage.setOnClickListener(v -> chooseAppLanguage("system"));
+        content.addView(systemLanguage);
         Button connect = new Button(this);
-        connect.setText("១. សាកល្បងការតភ្ជាប់ម៉ាស៊ីនមេ Google");
+        connect.setText(tx("១. សាកល្បងការតភ្ជាប់ម៉ាស៊ីនមេ Google","1. Test Google server connection"));
         connect.setOnClickListener(v -> testConnection());
         content.addView(connect);
         Button download = new Button(this);
-        download.setText("២. ទាញយក Khmer TTS By Kula តាម Android Download Manager");
+        download.setText(tx("២. ទាញយក Khmer TTS By Kula តាម Android Download Manager","2. Download Khmer TTS By Kula voice data"));
         download.setOnClickListener(v -> downloadVoice());
         content.addView(download);
         Button choose = new Button(this);
-        choose.setText("៣. ជ្រើសរើស ZIP / ZVOICE ដើម្បីនាំចូល");
+        choose.setText(tx("៣. ជ្រើសរើស ZIP / ZVOICE ដើម្បីនាំចូល","3. Select ZIP / ZVOICE to import"));
         choose.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -228,35 +286,58 @@ public class MainActivity extends Activity {
         });
         content.addView(choose);
         Button voiceTest = new Button(this);
-        voiceTest.setText("៤. សាកល្បងសំឡេង Khmer TTS By Kula");
-        voiceTest.setContentDescription("សាកល្បងឱ្យ Khmer TTS By Kula អានប្រយោគខ្មែរ");
+        voiceTest.setText(tx("៤. សាកល្បងសំឡេង Khmer TTS By Kula","4. Test Khmer TTS By Kula voice"));
+        voiceTest.setContentDescription(tx("សាកល្បងឱ្យ Khmer TTS By Kula អានប្រយោគខ្មែរ","Test Khmer TTS By Kula reading Khmer text"));
         voiceTest.setOnClickListener(v -> testKhmerVoice());
         content.addView(voiceTest);
+
+        TextView writeTitle = new TextView(this);
+        writeTitle.setText(tx("សរសេរអត្ថបទខ្មែរ ហើយបម្លែងជាសំឡេង WAV","Enter Khmer text and create a WAV audio file"));
+        writeTitle.setTextSize(19);
+        content.addView(writeTitle);
+        speechInput = new EditText(this);
+        speechInput.setHint(tx("សូមវាយអត្ថបទជាភាសាខ្មែរ...","Type Khmer text here..."));
+        speechInput.setContentDescription(tx("ប្រអប់បញ្ចូលអត្ថបទខ្មែរ","Khmer text input"));
+        speechInput.setMinLines(3);
+        speechInput.setMaxLines(7);
+        speechInput.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        speechInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        content.addView(speechInput);
+        Button makeWav = new Button(this);
+        makeWav.setText(tx("បម្លែង និងរក្សាទុកជា WAV","Convert and save as WAV"));
+        makeWav.setOnClickListener(v -> createWavFile());
+        content.addView(makeWav);
+        Button about = new Button(this);
+        about.setText(tx("អំពីកម្មវិធី","About app"));
+        about.setOnClickListener(v -> showAbout());
+        content.addView(about);
+
         status = new TextView(this);
         status.setTextSize(16);
-        status.setText("ស្ថានភាព៖ រង់ចាំការសាកល្បង");
+        status.setText(tx("ស្ថានភាព៖ រង់ចាំការសាកល្បង","Status: Waiting for a test"));
         content.addView(status);
 
         TextView runtimeTitle = new TextView(this);
-        runtimeTitle.setText("\nស្ថានភាពម៉ាស៊ីន Khmer TTS By Kula ដើម");
+        runtimeTitle.setText(tx("\nស្ថានភាពម៉ាស៊ីន Khmer TTS By Kula ដើម","\nKhmer TTS By Kula engine status"));
         runtimeTitle.setTextSize(19);
         content.addView(runtimeTitle);
         runtimeStatus = new TextView(this);
         runtimeStatus.setTextSize(15);
-        runtimeStatus.setText("កំពុងពិនិត្យកញ្ចប់សំឡេង និង Native Runtime...");
+        runtimeStatus.setText(tx("កំពុងពិនិត្យកញ្ចប់សំឡេង និង Native Runtime...","Checking voice package and native runtime..."));
         content.addView(runtimeStatus);
         Button refreshRuntime = new Button(this);
-        refreshRuntime.setText("ធ្វើបច្ចុប្បន្នភាពស្ថានភាព Khmer TTS By Kula");
+        refreshRuntime.setText(tx("ធ្វើបច្ចុប្បន្នភាពស្ថានភាព Khmer TTS By Kula","Refresh Khmer TTS By Kula status"));
         refreshRuntime.setOnClickListener(v -> refreshRuntimeStatus());
         content.addView(refreshRuntime);
 
         TextView note = new TextView(this);
-        note.setText("\nចំណាំ៖ ប៊ូតុងលេខ ៤ ប្រើសេវា Android Text-to-Speech របស់ Khmer TTS By Kula ដើម្បីសាកសំឡេងខ្មែរពិតៗ។");
+        note.setText(tx("\nចំណាំ៖ ប៊ូតុងលេខ ៤ ប្រើសេវា Android Text-to-Speech របស់ Khmer TTS By Kula ដើម្បីសាកសំឡេងខ្មែរពិតៗ។","\nNote: Button 4 uses the Khmer TTS By Kula Android text-to-speech service to test Khmer speech."));
         note.setTextSize(14);
         content.addView(note);
         scroll.addView(content);
         root.addView(scroll);
         setContentView(root);
+        initializeExportTts();
         refreshRuntimeStatus();
     }
 
