@@ -46,18 +46,22 @@ final class KhmerR8Runtime {
         }
     }
 
+    /**
+     * Main-screen status check must never load JNI. The legacy native engine
+     * is initialized only inside the isolated TTS/probe process; loading it
+     * from the Activity process can terminate the entire app if the ABI engine
+     * faults during native initialization.
+     */
     static Status inspect(Context context) {
         File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
         String problem = validateModel(voice);
         if (problem != null) {
-            ready = false;
-            lastError = "KHM R8 model invalid or incomplete: " + problem;
-            return new Status(false, false, false, lastError);
+            return new Status(false, false, false,
+                    "KHM R8 model invalid or incomplete: " + problem);
         }
-        boolean ok = initialize(context, voice);
-        return new Status(true, ok, ok, ok
-                ? "KHM R8 native synthesis bridge initialized for Android TTS."
-                : lastError);
+        return new Status(true, false, false,
+                "KHM R8 data verified. Native JNI is intentionally deferred to "
+                + "the isolated TTS/probe process until a speech test is requested.");
     }
 
     /** Validate installed voice metadata/resources without loading JNI.
