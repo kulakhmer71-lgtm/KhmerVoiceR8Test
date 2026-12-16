@@ -32,6 +32,7 @@ import android.speech.tts.UtteranceProgressListener;
 import java.io.FileInputStream;
 import androidx.core.content.ContextCompat;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import java.util.Locale;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
@@ -618,6 +619,21 @@ public class MainActivity extends Activity {
         }, "khmer-r8-import").start();
     }
 
+    /** Select the one Khmer (Cambodia) voice published by this app's own TTS service. */
+    private boolean selectKhmerVoice(TextToSpeech tts) {
+        if (tts == null || android.os.Build.VERSION.SDK_INT < 21) return false;
+        try {
+            for (Voice voice : tts.getVoices()) {
+                Locale locale = voice.getLocale();
+                if (locale != null && "km".equalsIgnoreCase(locale.getLanguage())
+                        && "KH".equalsIgnoreCase(locale.getCountry())) {
+                    return tts.setVoice(voice) == TextToSpeech.SUCCESS;
+                }
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
     private void testKhmerVoice() {
         show("កំពុងចាប់ផ្ដើមសេវា Khmer TTS By Kula...");
         if (selfTestTts != null) {
@@ -631,9 +647,8 @@ public class MainActivity extends Activity {
                 show("មិនអាចចាប់ផ្ដើម Khmer TTS By Kula TTS បានទេ។ កូដ៖ " + result);
                 return;
             }
-            int language = selfTestTts.setLanguage(new Locale("km", "KH"));
-            if (language < TextToSpeech.LANG_AVAILABLE) {
-                show("Khmer TTS By Kula មិនទាន់ទទួលភាសា km-KH ទេ។ កូដ៖ " + language);
+            if (!selectKhmerVoice(selfTestTts)) {
+                show("រកមិនឃើញសំឡេង Khmer (Cambodia) ក្នុង Khmer TTS By Kula ទេ។ សូមពិនិត្យការជ្រើសម៉ាស៊ីន TTS។");
                 return;
             }
             int spoken = selfTestTts.speak(SAMPLE_KHMER_TEXT,
@@ -654,9 +669,8 @@ public class MainActivity extends Activity {
                 show(tx("មិនអាចចាប់ផ្ដើមម៉ាស៊ីនសំឡេងសម្រាប់បង្កើត WAV បានទេ។","Could not initialize the speech engine for WAV export."));
                 return;
             }
-            int language = exportTts.setLanguage(new Locale("km", "KH"));
-            exportTtsReady = language >= TextToSpeech.LANG_AVAILABLE;
-            if (!exportTtsReady) show(tx("ម៉ាស៊ីនសំឡេងមិនទាន់ទទួលភាសាខ្មែរទេ។","The speech engine does not currently support Khmer."));
+            exportTtsReady = selectKhmerVoice(exportTts);
+            if (!exportTtsReady) show(tx("រកមិនឃើញសំឡេង Khmer (Cambodia) សម្រាប់នាំចេញទេ។","Khmer (Cambodia) voice is not available for export."));
         }, getPackageName());
         if (exportTts != null) {
             exportTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
