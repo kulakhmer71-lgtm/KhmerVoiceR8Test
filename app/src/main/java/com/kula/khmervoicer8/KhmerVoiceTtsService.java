@@ -162,26 +162,36 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // Prepare English words and isolated letter names, then pass the mixed
         // Khmer-English utterance through this same legacy KHM synthesis engine.
         final String synthesisText = EnglishUsPronunciation.prepare(requestedText.toString());
-        boolean completed = KhmerR8Runtime.synthesizeStreaming(
-                synthesisText, this, nativeSpeed, 1.0f, pcm -> {
-                    if (stopGeneration.get() != requestGeneration || callbackFailed[0]) return false;
-                    int offset = 0;
-                    while (offset < pcm.length && stopGeneration.get() == requestGeneration) {
-                        int count = Math.min(maxChunk, pcm.length - offset);
-                        int result = callback.audioAvailable(pcm, offset, count);
-                        if (result != TextToSpeech.SUCCESS) {
-                            if (result != TextToSpeech.STOPPED) callbackFailed[0] = true;
-                            return false;
+        boolean completed = false;
+        try {
+            completed = KhmerR8Runtime.synthesizeStreaming(
+                    synthesisText, this, nativeSpeed, 1.0f, pcm -> {
+                        if (stopGeneration.get() != requestGeneration || callbackFailed[0]) return false;
+                        int offset = 0;
+                        while (offset < pcm.length && stopGeneration.get() == requestGeneration) {
+                            int count = Math.min(maxChunk, pcm.length - offset);
+                            int result = callback.audioAvailable(pcm, offset, count);
+                            if (result != TextToSpeech.SUCCESS) {
+                                if (result != TextToSpeech.STOPPED) callbackFailed[0] = true;
+                                return false;
+                            }
+                            offset += count;
                         }
-                        offset += count;
-                    }
-                    return stopGeneration.get() == requestGeneration && !callbackFailed[0];
-                });
+                        return stopGeneration.get() == requestGeneration && !callbackFailed[0];
+                    });
+        } catch (Throwable error) {
+            // A malformed native response or unexpected bridge exception must
+            // fail this utterance cleanly instead of taking down the TTS process.
+            Log.e("KhmerTTS", "Unexpected synthesis failure; keeping TTS service alive.", error);
+            callbackFailed[0] = true;
+        }
 
-        if (!completed && stopGeneration.get() == requestGeneration && !callbackFailed[0]) {
-            Log.e("KhmerTTS", KhmerR8Runtime.lastError());
-            callback.error();
-        } else if (callbackFailed[0] || stopGeneration.get() != requestGeneration) {
+        if (stopGeneration.get() != requestGeneration) {
+            // Android explicitly stopped this request; do not report it as an engine error.
+        } else if (!completed || callbackFailed[0]) {
+            String detail = KhmerR8Runtime.lastError();
+            Log.e("KhmerTTS", detail == null || detail.isEmpty()
+                    ? "KHM R8 synthesis failed unexpectedly." : detail);
             callback.error();
         }
         callback.done();
