@@ -142,7 +142,6 @@ final class EnglishUsPronunciation {
             case "i've": return "អាយវ";
             case "i'll": return "អាយល";
             case "i'd": return "អាយដ";
-            case "that's": return "ដែតស";
             default: return null;
         }
     }
