@@ -30,7 +30,8 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                 && !COUNTRY.equalsIgnoreCase(country)) {
             return TextToSpeech.LANG_NOT_SUPPORTED;
         }
-        if (!KhmerR8Runtime.isAvailable(this)) return TextToSpeech.LANG_MISSING_DATA;
+        // Advertise Khmer in Android's Text-to-speech language picker even before
+        // the offline voice package has been installed. Synthesis still checks data.
         return (country == null || country.isEmpty())
                 ? TextToSpeech.LANG_AVAILABLE : TextToSpeech.LANG_COUNTRY_AVAILABLE;
     }
@@ -43,14 +44,15 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         return new String[] { LANG, COUNTRY, "" };
     }
 
-    /** Publish exactly one installed voice: Khmer (Cambodia). */
+    /** Publish exactly one voice in this engine: Khmer (Cambodia).
+     * Do not gate discovery on data installation; Android must show Khmer
+     * in its Text-to-speech language picker so the user can select it first.
+     */
     @Override public List<Voice> onGetVoices() {
         List<Voice> voices = new ArrayList<>();
-        if (KhmerR8Runtime.isAvailable(this)) {
-            voices.add(new Voice("Khmer TTS By Kula", new Locale(LANG, COUNTRY),
-                    Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
-                    Collections.<String>emptySet()));
-        }
+        voices.add(new Voice("Khmer TTS By Kula", new Locale(LANG, COUNTRY),
+                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
+                Collections.<String>emptySet()));
         return voices;
     }
 
