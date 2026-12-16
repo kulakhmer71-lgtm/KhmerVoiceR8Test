@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
     private TextToSpeech exportTts;
     private boolean exportTtsReady = false;
     private EditText speechInput;
-    private static final String SAMPLE_KHMER_TEXT = "សួស្តី! នេះជាអត្ថបទគំរូសម្រាប់សាកល្បងសំឡេងខ្មែរ។ កម្មវិធី Khmer TTS By Kula អាចអានអត្ថបទជាភាសាខ្មែរ និងបម្លែងអត្ថបទផ្ទាល់ខ្លួនទៅជាឯកសារសំឡេង WAV បាន។";
+    private static final String SAMPLE_KHMER_TEXT = "សួស្តី។ នេះជាការសាកល្បងសំឡេងភាសាខ្មែរ។";
     private TextView speedLabel;
     private float speechRate = 1.0f;
     private File pendingWav;
@@ -622,7 +622,9 @@ public class MainActivity extends Activity {
     }
 
     private void testKhmerVoice() {
-        speakText(SAMPLE_KHMER_TEXT, "khm-r8-sample-playback");
+        // Keep the built-in sample short and Khmer-only to isolate synthesis from
+        // long-text/tokenization issues; it uses the same engine path as typed text.
+        speakText(SAMPLE_KHMER_TEXT.trim(), "khm-r8-sample-playback");
     }
 
     private void speakEnteredText() {
