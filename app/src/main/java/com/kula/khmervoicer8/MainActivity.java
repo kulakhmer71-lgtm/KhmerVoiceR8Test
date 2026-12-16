@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
                     show("ការទាញយកត្រូវបានផ្អាក។ កូដ៖ " + cursor.getInt(reasonCol));
                 } else if (state == DownloadManager.STATUS_RUNNING) {
                     String progress = total > 0 ? (downloaded * 100L / total) + "%" : downloaded + " bytes";
-                    show("កំពុងទាញយក Khmer R8៖ " + progress + " (" + downloaded + "/" + total + " bytes)");
+                    show("កំពុងទាញយក PTS Khmer TTS By Kula៖ " + progress + " (" + downloaded + "/" + total + " bytes)");
                 } else {
                     show("កំពុងរង់ចាំ Android Download Manager ចាប់ផ្ដើមទាញយក...");
                 }
@@ -203,11 +203,11 @@ public class MainActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(this);
-        title.setText("Khmer Voice R8");
+        title.setText("PTS Khmer TTS By Kula");
         title.setTextSize(25);
         content.addView(title);
         TextView intro = new TextView(this);
-        intro.setText("អាចនាំចូលកញ្ចប់ Khmer R8 ពីឯកសារក្នុងទូរស័ព្ទ ឬទាញយកតាមប្រព័ន្ធ Android។");
+        intro.setText("អាចនាំចូលកញ្ចប់ PTS Khmer TTS By Kula ពីឯកសារក្នុងទូរស័ព្ទ ឬទាញយកតាមប្រព័ន្ធ Android។");
         intro.setTextSize(17);
         content.addView(intro);
         Button connect = new Button(this);
@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
         connect.setOnClickListener(v -> testConnection());
         content.addView(connect);
         Button download = new Button(this);
-        download.setText("២. ទាញយក Khmer R8 តាម Android Download Manager");
+        download.setText("២. ទាញយក PTS Khmer TTS By Kula តាម Android Download Manager");
         download.setOnClickListener(v -> downloadVoice());
         content.addView(download);
         Button choose = new Button(this);
@@ -228,8 +228,8 @@ public class MainActivity extends Activity {
         });
         content.addView(choose);
         Button voiceTest = new Button(this);
-        voiceTest.setText("៤. សាកល្បងសំឡេង Khmer Voice R8");
-        voiceTest.setContentDescription("សាកល្បងឱ្យ Khmer Voice R8 អានប្រយោគខ្មែរ");
+        voiceTest.setText("៤. សាកល្បងសំឡេង PTS Khmer TTS By Kula");
+        voiceTest.setContentDescription("សាកល្បងឱ្យ PTS Khmer TTS By Kula អានប្រយោគខ្មែរ");
         voiceTest.setOnClickListener(v -> testKhmerVoice());
         content.addView(voiceTest);
         status = new TextView(this);
@@ -238,7 +238,7 @@ public class MainActivity extends Activity {
         content.addView(status);
 
         TextView runtimeTitle = new TextView(this);
-        runtimeTitle.setText("\nស្ថានភាពម៉ាស៊ីន Khmer R8 ដើម");
+        runtimeTitle.setText("\nស្ថានភាពម៉ាស៊ីន PTS Khmer TTS By Kula ដើម");
         runtimeTitle.setTextSize(19);
         content.addView(runtimeTitle);
         runtimeStatus = new TextView(this);
@@ -246,12 +246,12 @@ public class MainActivity extends Activity {
         runtimeStatus.setText("កំពុងពិនិត្យកញ្ចប់សំឡេង និង Native Runtime...");
         content.addView(runtimeStatus);
         Button refreshRuntime = new Button(this);
-        refreshRuntime.setText("ធ្វើបច្ចុប្បន្នភាពស្ថានភាព Khmer R8");
+        refreshRuntime.setText("ធ្វើបច្ចុប្បន្នភាពស្ថានភាព PTS Khmer TTS By Kula");
         refreshRuntime.setOnClickListener(v -> refreshRuntimeStatus());
         content.addView(refreshRuntime);
 
         TextView note = new TextView(this);
-        note.setText("\nចំណាំ៖ ប៊ូតុងលេខ ៤ ប្រើសេវា Android Text-to-Speech របស់ Khmer Voice R8 ដើម្បីសាកសំឡេងខ្មែរពិតៗ។");
+        note.setText("\nចំណាំ៖ ប៊ូតុងលេខ ៤ ប្រើសេវា Android Text-to-Speech របស់ PTS Khmer TTS By Kula ដើម្បីសាកសំឡេងខ្មែរពិតៗ។");
         note.setTextSize(14);
         content.addView(note);
         scroll.addView(content);
@@ -331,7 +331,7 @@ public class MainActivity extends Activity {
             File old = new File(folder, "km-kh-x-khm-r8.zvoice");
             if (old.exists()) old.delete();
             DownloadManager.Request request = new DownloadManager.Request(Uri.parse(VOICE_URL));
-            request.setTitle("Khmer Voice R8");
+            request.setTitle("PTS Khmer TTS By Kula");
             request.setDescription("ទាញយកទិន្នន័យសំឡេងខ្មែរ Google R8");
             request.setMimeType("application/zip");
             request.setAllowedNetworkTypes(DownloadManager.Request.NETWORK_WIFI
@@ -383,7 +383,7 @@ public class MainActivity extends Activity {
             return;
         }
 
-        show("ទាញយកចប់ហើយ។ កំពុងពិនិត្យ និងនាំចូល Khmer R8...");
+        show("ទាញយកចប់ហើយ។ កំពុងពិនិត្យ និងនាំចូល PTS Khmer TTS By Kula...");
         new Thread(() -> {
             File downloaded = new File(getCacheDir(), "downloaded-khm-r8.zvoice");
             try {
@@ -434,7 +434,7 @@ public class MainActivity extends Activity {
     }
 
     private void testKhmerVoice() {
-        show("កំពុងចាប់ផ្ដើមសេវា Khmer Voice R8...");
+        show("កំពុងចាប់ផ្ដើមសេវា PTS Khmer TTS By Kula...");
         if (selfTestTts != null) {
             selfTestTts.stop();
             selfTestTts.shutdown();
@@ -443,20 +443,20 @@ public class MainActivity extends Activity {
         selfTestTts = new TextToSpeech(this, result -> {
             if (selfTestTts == null) return;
             if (result != TextToSpeech.SUCCESS) {
-                show("មិនអាចចាប់ផ្ដើម Khmer Voice R8 TTS បានទេ។ កូដ៖ " + result);
+                show("មិនអាចចាប់ផ្ដើម PTS Khmer TTS By Kula TTS បានទេ។ កូដ៖ " + result);
                 return;
             }
             int language = selfTestTts.setLanguage(new Locale("km", "KH"));
             if (language < TextToSpeech.LANG_AVAILABLE) {
-                show("Khmer Voice R8 មិនទាន់ទទួលភាសា km-KH ទេ។ កូដ៖ " + language);
+                show("PTS Khmer TTS By Kula មិនទាន់ទទួលភាសា km-KH ទេ។ កូដ៖ " + language);
                 return;
             }
-            int spoken = selfTestTts.speak("សួស្តី។ នេះជាការសាកល្បងសំឡេងខ្មែររបស់ Khmer Voice R8។",
+            int spoken = selfTestTts.speak("សួស្តី។ នេះជាការសាកល្បងសំឡេងខ្មែររបស់យើង។",
                     TextToSpeech.QUEUE_FLUSH, null, "khm-r8-self-test");
             if (spoken == TextToSpeech.SUCCESS) {
-                show("បានផ្ញើប្រយោគសាកល្បងទៅ Khmer Voice R8។");
+                show("បានផ្ញើប្រយោគសាកល្បងទៅ PTS Khmer TTS By Kula។");
             } else {
-                show("Khmer Voice R8 មិនអាចចាប់ផ្ដើមអានបានទេ។ កូដ៖ " + spoken);
+                show("PTS Khmer TTS By Kula មិនអាចចាប់ផ្ដើមអានបានទេ។ កូដ៖ " + spoken);
             }
         }, getPackageName());
     }
@@ -483,7 +483,7 @@ public class MainActivity extends Activity {
             }
             if (bytes < 1024) throw new IllegalArgumentException("Selected file is empty or too small");
             int files = VoicePackageInstaller.install(temp, getFilesDir());
-            show("នាំចូល Khmer R8 បានជោគជ័យ។ Files: " + files + " | " + bytes + " bytes។");
+            show("នាំចូល PTS Khmer TTS By Kula បានជោគជ័យ។ Files: " + files + " | " + bytes + " bytes។");
             refreshRuntimeStatus();
         } catch (Exception e) {
             show("នាំចូលមិនបាន៖ " + e.getClass().getSimpleName() + " - " + e.getMessage()
