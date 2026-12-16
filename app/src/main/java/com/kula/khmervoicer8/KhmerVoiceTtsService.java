@@ -68,7 +68,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     /** Tell Android which voice should be selected for the Khmer (Cambodia) locale. */
     @Override public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
         return onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED
-                ? null : "ខ្មែរ (កម្ពុជា)";
+                ? null : "km-KH-language";
     }
 
     /** Publish exactly one voice in this engine: Khmer (Cambodia).
@@ -79,27 +79,28 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         List<Voice> voices = new ArrayList<>();
         Locale khmer = Locale.forLanguageTag("km-KH");
 
-        // Match the original Khmer Voice 6.5 voice catalog conventions:
-        // voice_metadata.name + "-local" is the offline synthesizer entry,
-        // and each metadata locale + "-language" is the legacy setLanguage alias.
+        // Match the original 6.5 catalog: an offline voice ID ending in
+        // "-local" plus the locale-derived "-language" alias. Android gets
+        // the real Locale("km","KH") and localizes its language name itself;
+        // do not fake a Khmer display name as a third voice ID.
+        boolean modelInstalled = KhmerR8Runtime.hasValidModelFiles(this);
+        Set<String> localFeatures = modelInstalled
+                ? new java.util.HashSet<>(java.util.Arrays.asList(
+                        "networkTimeoutMs", "networkRetriesCount"))
+                : new java.util.HashSet<>(java.util.Arrays.asList(
+                        "notInstalled", "networkTimeoutMs", "networkRetriesCount"));
+        Set<String> languageFeatures = new java.util.HashSet<>(localFeatures);
+        languageFeatures.add("legacySetLanguageVoice");
         voices.add(new Voice("km-kh-x-khm-local", khmer,
-                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
-                Collections.<String>emptySet()));
-        // Keep the original 6.5 compatibility alias and add a native Khmer
-        // display-name alias so OEM voice pickers can expose the Khmer label.
+                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, localFeatures));
         voices.add(new Voice("km-KH-language", khmer,
-                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
-                Collections.singleton("legacySetLanguageVoice")));
-        voices.add(new Voice("ខ្មែរ (កម្ពុជា)", khmer,
-                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
-                Collections.<String>emptySet()));
+                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, languageFeatures));
         return voices;
     }
 
     @Override public int onLoadVoice(String voiceName) {
         if (!"km-kh-x-khm-local".equalsIgnoreCase(voiceName)
                 && !"km-KH-language".equalsIgnoreCase(voiceName)
-                && !"ខ្មែរ (កម្ពុជា)".equals(voiceName)
                 && !"km-kh-x-khm".equalsIgnoreCase(voiceName)
                 && !"km-KH".equalsIgnoreCase(voiceName)
                 && !"Khmer TTS By Kula".equals(voiceName)) {
@@ -117,7 +118,6 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // Otherwise Android may hide km-KH from its language picker on first install.
         return ("km-kh-x-khm-local".equalsIgnoreCase(voiceName)
                 || "km-KH-language".equalsIgnoreCase(voiceName)
-                || "ខ្មែរ (កម្ពុជា)".equals(voiceName)
                 || "km-kh-x-khm".equalsIgnoreCase(voiceName)
                 || "km-KH".equalsIgnoreCase(voiceName)
                 || "Khmer TTS By Kula".equals(voiceName))
