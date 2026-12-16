@@ -1,0 +1,119 @@
+name: Khmer Voice R8 - Dual ABI ARM64 Candidate Test
+
+on:
+  push:
+    branches: [ "work/khm-r8-native-engine" ]
+    paths:
+      - "incoming/KHM-R8-ARM64-Native-Candidate.zip"
+      - "incoming/khmer-voice-6.5.apk"
+      - "app/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - ".github/workflows/android-dual-abi-candidate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: khm-r8-dual-abi-candidate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-dual-abi:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate and install ARM32 legacy engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="incoming/khmer-voice-6.5.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android.so'
+          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android_neon.so'
+          DEST="app/src/main/jniLibs/armeabi-v7a"
+          mkdir -p "$DEST"
+          unzip -p "$APK" lib/armeabi-v7a/libtts_android.so > "$DEST/libtts_android.so"
+          unzip -p "$APK" lib/armeabi-v7a/libtts_android_neon.so > "$DEST/libtts_android_neon.so"
+          test -s "$DEST/libtts_android.so"
+          test -s "$DEST/libtts_android_neon.so"
+          file "$DEST"/*.so
+
+      - name: Inspect ARM64 candidate archive and install JNI library
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="incoming/KHM-R8-ARM64-Native-Candidate.zip"
+          test -s "$ZIP"
+          mkdir -p /tmp/arm64-candidate
+          unzip -q "$ZIP" -d /tmp/arm64-candidate
+          echo "Candidate archive contents:"
+          find /tmp/arm64-candidate -type f -maxdepth 5 -printf '%p %s bytes\\n'
+          CANDIDATE="$(find /tmp/arm64-candidate -type f -name 'libgoogle_speech_sbg_tts_jni.so' -print -quit)"
+          if [ -z "$CANDIDATE" ]; then
+            echo "Required ARM64 JNI library libgoogle_speech_sbg_tts_jni.so was not found."
+            exit 1
+          fi
+          file "$CANDIDATE"
+          readelf -h "$CANDIDATE" | grep -E 'Class:.*ELF64'
+          readelf -h "$CANDIDATE" | grep -E 'Machine:.*AArch64'
+          for symbol in jniConstruct jniDelete jniInit jniSyncSetupBuffered jniSyncReadBuffered jniSyncFinalizeBuffered; do
+            if ! readelf -Ws "$CANDIDATE" | grep -F "$symbol" >/dev/null; then
+              echo "Missing required JNI symbol: $symbol"
+              exit 1
+            fi
+          done
+          DEST="app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$DEST"
+          install -m 0644 "$CANDIDATE" "$DEST/libtts_android.so"
+          file "$DEST/libtts_android.so"
+          sha256sum "$DEST/libtts_android.so"
+
+      - name: Set up Java and Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android platform, build tools, NDK and CMake
+        run: |
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.2.12479018" "cmake;3.31.6"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Run tests and build one dual-ABI APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon testDebugUnitTest assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk Khmer-Voice-R8-Dual-ABI-test.apk
+
+      - name: Verify both real speech-library ABIs in the single APK
+        run: |
+          set -euo pipefail
+          APK="Khmer-Voice-R8-Dual-ABI-test.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libtts_android.so'
+          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android.so'
+          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libtts_android_neon.so'
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
+          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
+          apkanalyzer manifest application-id "$APK" | grep -Fx 'com.kula.khmervoicer8'
+          echo "PASS: one APK contains ARM64 and ARM32 legacy JNI libraries plus both runtime ABI builds."
+
+      - name: Upload dual-ABI test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Khmer-Voice-R8-Dual-ABI-test
+          path: Khmer-Voice-R8-Dual-ABI-test.apk
+          if-no-files-found: error
+          retention-days: 14
