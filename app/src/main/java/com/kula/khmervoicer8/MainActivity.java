@@ -376,7 +376,7 @@ public class MainActivity extends Activity {
         receiverRegistered = true;
     }
 
-    private void show(String s) { main.post(() -> status.setText("ស្ថានភាព៖ " + s)); }
+    private void show(String s) { main.post(() -> { if (status != null) status.setText(tx("ស្ថានភាព៖ ","Status: ") + s); }); }
 
     private void testConnection() {
         show("កំពុងសាកល្បងតំណ Google R8...");
@@ -542,8 +542,107 @@ public class MainActivity extends Activity {
         }, getPackageName());
     }
 
+
+    private void initializeExportTts() {
+        exportTts = new TextToSpeech(this, result -> {
+            if (result != TextToSpeech.SUCCESS || exportTts == null) {
+                exportTtsReady = false;
+                show(tx("មិនអាចចាប់ផ្ដើមម៉ាស៊ីនសំឡេងសម្រាប់បង្កើត WAV បានទេ។","Could not initialize the speech engine for WAV export."));
+                return;
+            }
+            int language = exportTts.setLanguage(new Locale("km", "KH"));
+            exportTtsReady = language >= TextToSpeech.LANG_AVAILABLE;
+            if (!exportTtsReady) show(tx("ម៉ាស៊ីនសំឡេងមិនទាន់ទទួលភាសាខ្មែរទេ។","The speech engine does not currently support Khmer."));
+        }, getPackageName());
+        if (exportTts != null) {
+            exportTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String utteranceId) { }
+                @Override public void onDone(String utteranceId) {
+                    runOnUiThread(() -> {
+                        if (pendingWav == null || !pendingWav.isFile() || pendingWav.length() == 0) {
+                            show(tx("បង្កើត WAV មិនបាន ឬឯកសារទទេ។","WAV creation failed or produced an empty file."));
+                            return;
+                        }
+                        Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                        save.addCategory(Intent.CATEGORY_OPENABLE);
+                        save.setType("audio/wav");
+                        save.putExtra(Intent.EXTRA_TITLE, "Khmer-TTS-By-Kula.wav");
+                        startActivityForResult(save, 42);
+                    });
+                }
+                @Override public void onError(String utteranceId) {
+                    runOnUiThread(() -> show(tx("មានបញ្ហាក្នុងការបង្កើតសំឡេង WAV។","An error occurred while creating the WAV audio.")));
+                }
+                @Override public void onError(String utteranceId, int errorCode) {
+                    runOnUiThread(() -> show(tx("បង្កើត WAV បរាជ័យ។ កូដ៖ ","WAV creation failed. Code: ") + errorCode));
+                }
+            });
+        }
+    }
+
+    private void createWavFile() {
+        String text = speechInput == null ? "" : speechInput.getText().toString().trim();
+        if (text.isEmpty()) {
+            show(tx("សូមបញ្ចូលអត្ថបទខ្មែរជាមុនសិន។","Please enter Khmer text first."));
+            return;
+        }
+        if (!exportTtsReady || exportTts == null) {
+            show(tx("ម៉ាស៊ីនសំឡេងខ្មែរមិនទាន់រួចរាល់ទេ។ សូមពិនិត្យទិន្នន័យ KHM R8 និងសាកម្ដងទៀត។","The Khmer speech engine is not ready. Check the KHM R8 voice data and try again."));
+            return;
+        }
+        try {
+            if (pendingWav != null && pendingWav.exists()) pendingWav.delete();
+            pendingWav = new File(getCacheDir(), "khmer-tts-by-kula.wav");
+            Bundle params = new Bundle();
+            int result = exportTts.synthesizeToFile(text, params, pendingWav, "kula-wav-export");
+            if (result == TextToSpeech.SUCCESS) {
+                show(tx("កំពុងបម្លែងអត្ថបទទៅជាសំឡេង WAV...","Converting text to WAV audio..."));
+            } else {
+                show(tx("មិនអាចចាប់ផ្ដើមបង្កើត WAV បានទេ។","Could not start WAV creation."));
+            }
+        } catch (Exception error) {
+            show(tx("បង្កើត WAV មិនបាន៖ ","Could not create WAV: ") + error.getClass().getSimpleName());
+        }
+    }
+
+    private void showAbout() {
+        String message = tx(
+                "បង្កើតដោយ៖ Kula\n\nគោលបំណង៖ ជួយជនមានពិការភាពភ្នែក និងអ្នកប្រើប្រាស់ទូទៅ ឱ្យងាយស្រួលស្តាប់អត្ថបទជាភាសាខ្មែរដោយសំឡេងច្បាស់លាស់។\n\nមុខងារ៖ អានអត្ថបទខ្មែរ និងបម្លែងអត្ថបទទៅជាឯកសារសំឡេង WAV ដោយប្រើម៉ាស៊ីនសំឡេង KHM R8។\n\nរក្សាសិទ្ធិគ្រប់យ៉ាង © 2026 Kula។",
+                "Created by: Kula\n\nPurpose: To help people with visual impairments and other users listen to clear Khmer speech more easily.\n\nFeatures: Read Khmer text and convert text into WAV audio using the KHM R8 voice engine.\n\nAll rights reserved © 2026 Kula.");
+        new AlertDialog.Builder(this)
+                .setTitle(tx("អំពីកម្មវិធី Khmer TTS By Kula","About Khmer TTS By Kula"))
+                .setMessage(message + "\n\nTelegram: @Kulaorgan")
+                .setPositiveButton(tx("បិទ","Close"), (d, w) -> d.dismiss())
+                .setNeutralButton(tx("ទាក់ទងតាម Telegram","Contact on Telegram"), (d, w) -> {
+                    Intent telegram = new Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Kulaorgan"));
+                    try { startActivity(telegram); }
+                    catch (Exception error) { show(tx("មិនអាចបើក Telegram បានទេ។","Could not open Telegram.")); }
+                }).show();
+    }
+
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 42 && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri destination = data.getData();
+            File source = pendingWav;
+            new Thread(() -> {
+                try (InputStream in = new FileInputStream(source);
+                     java.io.OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
+                    if (in == null || out == null) throw new IllegalStateException("Cannot open selected save location");
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    out.flush();
+                    runOnUiThread(() -> show(tx("បានរក្សាទុកឯកសារសំឡេង WAV រួចរាល់។","WAV audio file saved successfully.")));
+                } catch (Exception error) {
+                    runOnUiThread(() -> show(tx("រក្សាទុក WAV មិនបាន៖ ","Could not save WAV: ") + error.getClass().getSimpleName()));
+                } finally {
+                    if (source != null && source.exists()) source.delete();
+                    pendingWav = null;
+                }
+            }, "kula-wav-save").start();
+            return;
+        }
         if (requestCode == 41 && resultCode == RESULT_OK && data != null) {
             Uri uri = data.getData();
             show("កំពុងនាំចូលកញ្ចប់សំឡេង...");
