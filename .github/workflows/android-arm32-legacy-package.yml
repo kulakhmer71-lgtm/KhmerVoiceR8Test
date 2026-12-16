@@ -88,3 +88,5 @@ jobs:
           path: Khmer-TTS-By-Kula-ARM32-test.apk
           if-no-files-found: error
           retention-days: 90
+
+# Rebuild after canonical km-KH TTS voice discovery fix.
