@@ -9,6 +9,13 @@ def releaseKeyAlias = System.getenv("KEY_ALIAS")
 def releaseKeyPassword = System.getenv("KEY_PASSWORD")
 
 android {
+    sourceSets {
+        main {
+            // Bundle the verified KHM R8 archive in the APK; no Google download required.
+            assets.srcDir rootProject.file('incoming')
+        }
+    }
+
     namespace 'com.kula.khmervoicer8'
     compileSdk 37
     ndkVersion "27.2.12479018"
