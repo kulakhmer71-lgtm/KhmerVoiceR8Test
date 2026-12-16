@@ -90,6 +90,42 @@ final class KhmerR8Runtime {
         }
     }
 
+    interface PcmConsumer {
+        /** Return false when Android has stopped the current utterance or rejected audio. */
+        boolean onPcm(byte[] pcm);
+    }
+
+    /**
+     * Follow the original Khmer Voice 6.5 playback pattern: normalize/split into
+     * sentence-sized requests, then forward each completed native PCM segment
+     * immediately instead of waiting for the whole paragraph to synthesize.
+     */
+    static boolean synthesizeStreaming(String text, Context context, PcmConsumer consumer) {
+        if (text == null || text.trim().isEmpty() || consumer == null) return false;
+        if (!isAvailable(context)) return false;
+        AndroidTtsController active = controller;
+        File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
+                VOICE_FOLDER), "hmm");
+        try {
+            List<String> pieces = splitForNativeSynthesis(text, 180);
+            for (int i = 0; i < pieces.size(); i++) {
+                byte[] pcm = LegacyTtsSynthesizer.synthesize(active, hmm, pieces.get(i), null);
+                if (pcm == null || pcm.length == 0 || (pcm.length & 1) != 0) {
+                    throw new IOException("Native synthesis returned invalid PCM for sentence "
+                            + (i + 1) + "/" + pieces.size());
+                }
+                if (!consumer.onPcm(pcm)) return false;
+            }
+            lastError = "";
+            return true;
+        } catch (IOException | RuntimeException error) {
+            lastError = "KHM R8 streaming synthesis failed: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " - " + error.getMessage());
+            Log.e("KhmerR8Runtime", lastError, error);
+            return false;
+        }
+    }
+
     static byte[] synthesize(String text, Context context) {
         if (text == null || text.trim().isEmpty()) return null;
         if (!isAvailable(context)) return null;
@@ -130,21 +166,41 @@ final class KhmerR8Runtime {
     private static List<String> splitForNativeSynthesis(String text, int maxChars) {
         List<String> pieces = new ArrayList<>();
         Locale khmer = Locale.forLanguageTag("km-KH");
+        BreakIterator sentence = BreakIterator.getSentenceInstance(khmer);
         BreakIterator line = BreakIterator.getLineInstance(khmer);
         BreakIterator grapheme = BreakIterator.getCharacterInstance(khmer);
-        line.setText(text);
-        grapheme.setText(text);
 
+        // The original 6.5 engine first converts plain text into sentence units.
+        // Keep that behavior; only fall back to shorter line/grapheme chunks when
+        // a single sentence is too long for a safe legacy JNI request.
+        sentence.setText(text);
+        int sentenceStart = sentence.first();
+        for (int sentenceEnd = sentence.next(); sentenceEnd != BreakIterator.DONE;
+                sentenceStart = sentenceEnd, sentenceEnd = sentence.next()) {
+            appendBoundedKhmerText(text.substring(sentenceStart, sentenceEnd),
+                    maxChars, khmer, line, grapheme, pieces);
+        }
+        if (pieces.isEmpty() && !text.isEmpty()) {
+            appendBoundedKhmerText(text, maxChars, khmer, line, grapheme, pieces);
+        }
+        return pieces;
+    }
+
+    private static void appendBoundedKhmerText(String text, int maxChars, Locale khmer,
+            BreakIterator line, BreakIterator grapheme, List<String> pieces) {
+        if (text == null || text.isEmpty()) return;
         int start = 0;
         while (start < text.length()) {
             int target = Math.min(text.length(), start + maxChars);
             int end = target;
             if (target < text.length()) {
+                line.setText(text);
                 int lineEnd = line.preceding(target + 1);
                 int minimumUseful = start + Math.max(24, maxChars / 3);
                 if (lineEnd > start && lineEnd >= minimumUseful) {
                     end = lineEnd;
                 } else {
+                    grapheme.setText(text);
                     int graphemeEnd = grapheme.preceding(target + 1);
                     if (graphemeEnd > start) end = graphemeEnd;
                     else end = grapheme.following(start);
@@ -153,10 +209,10 @@ final class KhmerR8Runtime {
             if (end <= start || end > text.length()) {
                 throw new IllegalStateException("Could not find a safe Unicode text boundary");
             }
-            pieces.add(text.substring(start, end));
+            String piece = text.substring(start, end);
+            if (!piece.trim().isEmpty()) pieces.add(piece);
             start = end;
         }
-        return pieces;
     }
 
     static String lastError() {
