@@ -6,6 +6,8 @@ import android.speech.tts.SynthesisRequest;
 import android.speech.tts.SynthesisCallback;
 import android.media.AudioFormat;
 import android.util.Log;
+import android.net.Uri;
+import android.os.Bundle;
 import androidx.media3.common.C;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.audio.SonicAudioProcessor;
@@ -118,8 +120,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
             callback.done();
             return;
         }
-        int userRatePercent = getSharedPreferences("khmer_tts_settings", MODE_PRIVATE)
-                .getInt("speech_rate_percent", 100);
+        int userRatePercent = readAppSpeechRatePercent();
         int talkBackRatePercent = Math.max(10, request.getSpeechRate());
         float requestedSpeed = (talkBackRatePercent / 100.0f)
                 * (userRatePercent / 100.0f);
@@ -179,6 +180,28 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     /**
+     * Read the latest app-selected rate in the main process. SharedPreferences
+     * caches are process-local, so a direct read from the isolated TTS process
+     * can otherwise keep using an old value.
+     */
+    private int readAppSpeechRatePercent() {
+        try {
+            Bundle result = getContentResolver().call(
+                    SpeechSettingsProvider.CONTENT_URI,
+                    SpeechSettingsProvider.METHOD_GET_SPEECH_RATE, null, null);
+            if (result != null) {
+                return Math.max(50, Math.min(200,
+                        result.getInt("speech_rate_percent", 100)));
+            }
+        } catch (Exception error) {
+            Log.w("KhmerTTS", "Could not read app speech rate from provider; using local fallback.",
+                    error);
+        }
+        return getSharedPreferences("khmer_tts_settings", MODE_PRIVATE)
+                .getInt("speech_rate_percent", 100);
+    }
+
+    /**
      * Changes duration using Sonic WSOLA time-stretching while preserving
      * the original Khmer voice pitch and the engine's fixed 22.05 kHz format.
      */
@@ -195,10 +218,21 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                 .order(ByteOrder.nativeOrder());
         input.put(pcm);
         input.flip();
-        processor.queueInput(input);
-
         ByteArrayOutputStream output = new ByteArrayOutputStream(pcm.length);
-        drainProcessorOutput(processor, output);
+        int inputGuard = 0;
+        while (input.hasRemaining() && inputGuard++ < 10000) {
+            int previousPosition = input.position();
+            processor.queueInput(input);
+            drainProcessorOutput(processor, output);
+            if (input.position() == previousPosition) {
+                processor.reset();
+                throw new IllegalStateException("Sonic processor made no progress on input PCM");
+            }
+        }
+        if (input.hasRemaining()) {
+            processor.reset();
+            throw new IllegalStateException("Sonic processor did not consume all input PCM");
+        }
         processor.queueEndOfStream();
         int guard = 0;
         while (!processor.isEnded() && guard++ < 10000) {
