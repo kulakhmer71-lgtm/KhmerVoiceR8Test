@@ -334,6 +334,8 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll);
         setContentView(root);
+        // First launch installs the packaged Khmer voice automatically, fully offline.
+        installBundledVoice();
         refreshRuntimeStatus();
     }
 
