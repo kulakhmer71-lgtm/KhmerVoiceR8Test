@@ -68,7 +68,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     /** Tell Android which voice should be selected for the Khmer (Cambodia) locale. */
     @Override public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
         return onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED
-                ? null : "km-KH-language";
+                ? null : "ខ្មែរ (កម្ពុជា)";
     }
 
     /** Publish exactly one voice in this engine: Khmer (Cambodia).
@@ -85,16 +85,21 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         voices.add(new Voice("km-kh-x-khm-local", khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
                 Collections.<String>emptySet()));
-        // Original 6.5 marks the locale alias as a legacy setLanguage voice.
+        // Keep the original 6.5 compatibility alias and add a native Khmer
+        // display-name alias so OEM voice pickers can expose the Khmer label.
         voices.add(new Voice("km-KH-language", khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
                 Collections.singleton("legacySetLanguageVoice")));
+        voices.add(new Voice("ខ្មែរ (កម្ពុជា)", khmer,
+                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
+                Collections.<String>emptySet()));
         return voices;
     }
 
     @Override public int onLoadVoice(String voiceName) {
         if (!"km-kh-x-khm-local".equalsIgnoreCase(voiceName)
                 && !"km-KH-language".equalsIgnoreCase(voiceName)
+                && !"ខ្មែរ (កម្ពុជា)".equals(voiceName)
                 && !"km-kh-x-khm".equalsIgnoreCase(voiceName)
                 && !"km-KH".equalsIgnoreCase(voiceName)
                 && !"Khmer TTS By Kula".equals(voiceName)) {
@@ -112,6 +117,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // Otherwise Android may hide km-KH from its language picker on first install.
         return ("km-kh-x-khm-local".equalsIgnoreCase(voiceName)
                 || "km-KH-language".equalsIgnoreCase(voiceName)
+                || "ខ្មែរ (កម្ពុជា)".equals(voiceName)
                 || "km-kh-x-khm".equalsIgnoreCase(voiceName)
                 || "km-KH".equalsIgnoreCase(voiceName)
                 || "Khmer TTS By Kula".equals(voiceName))
@@ -136,7 +142,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
 
         int appRatePercent = readAppSpeechRatePercent();
         int systemRatePercent = Math.max(10, request.getSpeechRate());
-        int combinedRatePercent = Math.max(20, Math.min(400,
+        int combinedRatePercent = Math.max(20, Math.min(500,
                 (systemRatePercent * appRatePercent) / 100));
         // This is the same curve used by the original Khmer Voice 6.5
         // controller (cb.a(speechRate)). Pass speed to native bjd.field3
@@ -177,9 +183,11 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     private static float legacySpeechRateFactor(int ratePercent) {
-        float rate = Math.max(20.0f, Math.min(400.0f, ratePercent));
+        float rate = Math.max(20.0f, Math.min(500.0f, ratePercent));
         if (rate >= 100.0f) {
-            return 1.0f + (((rate - 100.0f) / 300.0f) * -0.75f);
+            // Keep the native parameter in its safe 0.25..1.0 range while
+            // extending the user's selectable scale from 400% to 500%.
+            return 1.0f - (((rate - 100.0f) / 400.0f) * 0.75f);
         }
         return 2.0f - ((rate - 20.0f) / 80.0f);
     }
@@ -195,7 +203,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                     SpeechSettingsProvider.CONTENT_URI,
                     SpeechSettingsProvider.METHOD_GET_SPEECH_RATE, null, null);
             if (result != null) {
-                return Math.max(50, Math.min(200,
+                return Math.max(50, Math.min(500,
                         result.getInt("speech_rate_percent", 100)));
             }
         } catch (Exception error) {
