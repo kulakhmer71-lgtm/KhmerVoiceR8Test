@@ -732,6 +732,26 @@ public class MainActivity extends Activity {
                 return;
             }
             exportTtsReady = selectKhmerVoice(exportTts);
+            // Report the exact voice catalogue returned by Android for this engine.
+            // This distinguishes an engine registration problem from an OEM Settings cache/display issue.
+            StringBuilder voiceReport = new StringBuilder("TTS voices: ");
+            java.util.Set<Voice> reportedVoices = exportTts.getVoices();
+            if (reportedVoices == null || reportedVoices.isEmpty()) {
+                voiceReport.append("NONE");
+            } else {
+                for (Voice voice : reportedVoices) {
+                    Locale locale = voice.getLocale();
+                    voiceReport.append("[")
+                            .append(voice.getName()).append(" / ")
+                            .append(locale == null ? "no-locale" : locale.toLanguageTag())
+                            .append("] ");
+                }
+            }
+            Voice defaultVoice = exportTts.getDefaultVoice();
+            voiceReport.append(" | default=")
+                    .append(defaultVoice == null ? "NONE" : defaultVoice.getName());
+            voiceReport.append(" | Khmer selected=").append(exportTtsReady);
+            show(voiceReport.toString());
             if (!exportTtsReady) show(tx("រកមិនឃើញសំឡេង Khmer (Cambodia) សម្រាប់នាំចេញទេ។","Khmer (Cambodia) voice is not available for export."));
         }, getPackageName());
         if (exportTts != null) {
