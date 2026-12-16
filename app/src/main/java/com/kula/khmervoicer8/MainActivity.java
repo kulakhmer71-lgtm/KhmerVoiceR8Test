@@ -232,7 +232,7 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
-        speechRate = getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).getFloat("speech_rate", 1.0f);
+        speechRate = getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).getInt("speech_rate_percent", 100) / 100.0f;
         downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         registerDownloadReceiver();
         LinearLayout root = new LinearLayout(this);
@@ -279,24 +279,30 @@ public class MainActivity extends Activity {
         speedLabel = new TextView(this);
         speedLabel.setContentDescription(tx("តម្លៃល្បឿនអាន","Reading speed value"));
         content.addView(speedLabel);
-        android.widget.SeekBar speedControl = new android.widget.SeekBar(this);
-        speedControl.setMax(150);
-        speedControl.setProgress(Math.max(0, Math.min(150, Math.round((speechRate - 0.5f) * 100f))));
-        speedControl.setContentDescription(tx("បន្ថយ ឬបង្កើនល្បឿនអាន ពីពាក់កណ្ដាលដល់ពីរដង","Decrease or increase speech speed from half to double speed"));
-        speedControl.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
-                speechRate = 0.5f + progress / 100.0f;
-                speedLabel.setText(String.format(Locale.US, tx("ល្បឿនអាន៖ %.2fx","Reading speed: %.2fx"), speechRate));
-                if (fromUser) {
-                    getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).edit().putFloat("speech_rate", speechRate).apply();
-                    if (selfTestTts != null) selfTestTts.setSpeechRate(speechRate);
-                    if (exportTts != null) exportTts.setSpeechRate(speechRate);
-                }
+        String[] speedOptions = {"50%", "75%", "100%", "125%", "150%", "175%", "200%"};
+        int[] speedValues = {50, 75, 100, 125, 150, 175, 200};
+        android.widget.Spinner speedPicker = new android.widget.Spinner(this);
+        android.widget.ArrayAdapter<String> speedAdapter = new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, speedOptions);
+        speedAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        speedPicker.setAdapter(speedAdapter);
+        int selectedSpeed = 2;
+        for (int i = 0; i < speedValues.length; i++) if (speedValues[i] == Math.round(speechRate * 100f)) selectedSpeed = i;
+        speedPicker.setSelection(selectedSpeed);
+        speedPicker.setContentDescription(tx("ជ្រើសរើសភាគរយល្បឿនអាន","Choose speech speed percentage"));
+        speedPicker.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            private boolean initial = true;
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                speechRate = speedValues[position] / 100.0f;
+                speedLabel.setText(tx("ល្បឿនអាន៖ ", "Reading speed: ") + speedOptions[position]);
+                getSharedPreferences("khmer_tts_settings", MODE_PRIVATE).edit()
+                        .putInt("speech_rate_percent", speedValues[position]).apply();
+                if (selfTestTts != null) selfTestTts.setSpeechRate(speechRate);
+                if (exportTts != null) exportTts.setSpeechRate(speechRate);
             }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) { }
-            @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) { }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) { }
         });
-        content.addView(speedControl);
+        content.addView(speedPicker);
 
         Button connect = new Button(this);
         connect.setText(tx("១. សាកល្បងការតភ្ជាប់ម៉ាស៊ីនមេ Google","1. Test Google server connection"));
