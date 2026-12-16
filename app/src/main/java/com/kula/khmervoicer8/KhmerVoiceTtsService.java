@@ -89,11 +89,13 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // Advertising the "notInstalled" feature makes some Android/OEM
         // language pickers omit this voice entirely, despite onIsLanguageAvailable()
         // correctly reporting km-KH as supported.
-        Set<String> localFeatures = new java.util.HashSet<>(java.util.Arrays.asList(
-                "networkTimeoutMs", "networkRetriesCount"));
+        // A fully local voice has no optional/network feature requirements.
+        // Advertising network timeout/retry parameters as voice features can
+        // confuse OEM TTS language pickers and cause the locale to be filtered.
         String localVoiceId = "km-KH";
         voices.add(new Voice(localVoiceId, khmer,
-                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, localFeatures));
+                Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
+                Collections.<String>emptySet()));
         return voices;
     }
 
