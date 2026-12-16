@@ -1,11 +1,12 @@
 name: Khmer TTS By Kula - Single ARM32 APK
-# Rebuild after Khmer ISO-3 language discovery compatibility fix.
+# Build Android 17/API 37 while keeping Android 8.0/API 26 as the minimum; Android 18 Beta forward-compatibility validation remains required.
 
 on:
   push:
     branches: [ "work/khm-r8-native-engine" ]
     paths:
       - "app/**"
+      - "build.gradle"
       - "incoming/khmer-voice-6.5.apk"
       - ".github/workflows/android-arm32-legacy-package.yml"
   workflow_dispatch:
@@ -55,12 +56,12 @@ jobs:
 
       - name: Install Android platform, build tools, NDK and CMake
         run: |
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.31.6"
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.2.12479018" "cmake;3.31.6"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '9.3.1'
 
       - name: Run tests and build one ARM32 APK
         run: |
