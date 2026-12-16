@@ -23,6 +23,7 @@ final class KhmerR8Runtime {
     private static volatile AndroidTtsController controller;
     private static volatile String lastError = "KHM R8 runtime has not been initialized.";
     private static volatile boolean ready;
+    private static volatile boolean stopRequested;
 
     private KhmerR8Runtime() {}
 
@@ -102,6 +103,7 @@ final class KhmerR8Runtime {
      */
     static boolean synthesizeStreaming(String text, Context context, PcmConsumer consumer) {
         if (text == null || text.trim().isEmpty() || consumer == null) return false;
+        stopRequested = false;
         if (!isAvailable(context)) return false;
         AndroidTtsController active = controller;
         File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
@@ -109,7 +111,9 @@ final class KhmerR8Runtime {
         try {
             List<String> pieces = splitForNativeSynthesis(text, 180);
             for (int i = 0; i < pieces.size(); i++) {
+                if (stopRequested) return false;
                 byte[] pcm = LegacyTtsSynthesizer.synthesize(active, hmm, pieces.get(i), null);
+                if (stopRequested) return false;
                 if (pcm == null || pcm.length == 0 || (pcm.length & 1) != 0) {
                     throw new IOException("Native synthesis returned invalid PCM for sentence "
                             + (i + 1) + "/" + pieces.size());
@@ -220,12 +224,14 @@ final class KhmerR8Runtime {
     }
 
     static void stop() {
-        // TextToSpeechService signals cancellation through SynthesisCallback.
-        // Do not close the shared JNI controller while another request is active.
+        // Match the original 6.5 synthesizer cancellation flag. Never delete
+        // the shared JNI controller from onStop while a buffered request runs.
+        stopRequested = true;
     }
 
     static synchronized void close() {
         AndroidTtsController active = controller;
+        stopRequested = true;
         controller = null;
         ready = false;
         if (active != null) {
