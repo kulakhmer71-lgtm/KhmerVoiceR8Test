@@ -31,6 +31,7 @@ public class EnglishUsPronunciationTest {
         String result = EnglishUsPronunciation.prepare("WELCOME");
         assertFalse(result.contains("ដាប់បលយូ"));
         assertFalse(result.contains("អែល"));
+        assertTrue(result.contains("WELCOME"));
     }
 
     @Test public void mixedKhmerAndEnglishKeepsKhmerText() {
