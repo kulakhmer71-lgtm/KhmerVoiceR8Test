@@ -56,19 +56,19 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         if (available == TextToSpeech.LANG_NOT_SUPPORTED) return available;
         // Original Khmer Voice 6.5 resolves setLanguage() to the local voice and
         // loads that voice before reporting the locale as ready.
-        return onLoadVoice("km-kh-x-khm-local");
+        return onLoadVoice(KhmerR8Runtime.voiceId(this) + "-local");
     }
 
     @Override public String[] onGetLanguage() {
         // Legacy API expects ISO-3 language and country codes.
-        Locale khmer = Locale.forLanguageTag("km-KH");
+        Locale khmer = KhmerR8Runtime.voiceLocale(this);
         return new String[] { khmer.getISO3Language(), khmer.getISO3Country(), "" };
     }
 
     /** Tell Android which voice should be selected for the Khmer (Cambodia) locale. */
     @Override public String onGetDefaultVoiceNameFor(String lang, String country, String variant) {
         return onIsLanguageAvailable(lang, country, variant) == TextToSpeech.LANG_NOT_SUPPORTED
-                ? null : "km-KH-language";
+                ? null : KhmerR8Runtime.voiceLocale(this).toLanguageTag() + "-language";
     }
 
     /** Publish exactly one voice in this engine: Khmer (Cambodia).
@@ -77,7 +77,7 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
      */
     @Override public List<Voice> onGetVoices() {
         List<Voice> voices = new ArrayList<>();
-        Locale khmer = Locale.forLanguageTag("km-KH");
+        Locale khmer = KhmerR8Runtime.voiceLocale(this);
 
         // Match the original 6.5 catalog: an offline voice ID ending in
         // "-local" plus the locale-derived "-language" alias. Android gets
@@ -91,16 +91,20 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
                         "notInstalled", "networkTimeoutMs", "networkRetriesCount"));
         Set<String> languageFeatures = new java.util.HashSet<>(localFeatures);
         languageFeatures.add("legacySetLanguageVoice");
-        voices.add(new Voice("km-kh-x-khm-local", khmer,
+        String localVoiceId = KhmerR8Runtime.voiceId(this) + "-local";
+        String languageVoiceId = khmer.toLanguageTag() + "-language";
+        voices.add(new Voice(localVoiceId, khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, localFeatures));
-        voices.add(new Voice("km-KH-language", khmer,
+        voices.add(new Voice(languageVoiceId, khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, languageFeatures));
         return voices;
     }
 
     @Override public int onLoadVoice(String voiceName) {
-        if (!"km-kh-x-khm-local".equalsIgnoreCase(voiceName)
-                && !"km-KH-language".equalsIgnoreCase(voiceName)
+        String localVoiceId = KhmerR8Runtime.voiceId(this) + "-local";
+        String languageVoiceId = KhmerR8Runtime.voiceLocale(this).toLanguageTag() + "-language";
+        if (!localVoiceId.equalsIgnoreCase(voiceName)
+                && !languageVoiceId.equalsIgnoreCase(voiceName)
                 && !"km-kh-x-khm".equalsIgnoreCase(voiceName)
                 && !"km-KH".equalsIgnoreCase(voiceName)
                 && !"Khmer TTS By Kula".equals(voiceName)) {
@@ -116,8 +120,10 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     @Override public int onIsValidVoiceName(String voiceName) {
         // Voice discovery must not depend on whether the offline package is installed.
         // Otherwise Android may hide km-KH from its language picker on first install.
-        return ("km-kh-x-khm-local".equalsIgnoreCase(voiceName)
-                || "km-KH-language".equalsIgnoreCase(voiceName)
+        String localVoiceId = KhmerR8Runtime.voiceId(this) + "-local";
+        String languageVoiceId = KhmerR8Runtime.voiceLocale(this).toLanguageTag() + "-language";
+        return (localVoiceId.equalsIgnoreCase(voiceName)
+                || languageVoiceId.equalsIgnoreCase(voiceName)
                 || "km-kh-x-khm".equalsIgnoreCase(voiceName)
                 || "km-KH".equalsIgnoreCase(voiceName)
                 || "Khmer TTS By Kula".equals(voiceName))
