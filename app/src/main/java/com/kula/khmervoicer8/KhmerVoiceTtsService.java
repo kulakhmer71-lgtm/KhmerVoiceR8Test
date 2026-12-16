@@ -84,12 +84,13 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
         // alias remains accepted by onLoadVoice()/onIsValidVoiceName() for
         // compatibility, but publishing it creates a duplicate km-KH entry
         // in Android's voice picker on some devices.
-        boolean modelInstalled = KhmerR8Runtime.hasValidModelFiles(this);
-        Set<String> localFeatures = modelInstalled
-                ? new java.util.HashSet<>(java.util.Arrays.asList(
-                        "networkTimeoutMs", "networkRetriesCount"))
-                : new java.util.HashSet<>(java.util.Arrays.asList(
-                        "notInstalled", "networkTimeoutMs", "networkRetriesCount"));
+        // Keep the Khmer locale selectable in Android settings even when
+        // the user has not yet downloaded/reinstalled the offline model.
+        // Advertising the "notInstalled" feature makes some Android/OEM
+        // language pickers omit this voice entirely, despite onIsLanguageAvailable()
+        // correctly reporting km-KH as supported.
+        Set<String> localFeatures = new java.util.HashSet<>(java.util.Arrays.asList(
+                "networkTimeoutMs", "networkRetriesCount"));
         String localVoiceId = "km-KH";
         voices.add(new Voice(localVoiceId, khmer,
                 Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false, localFeatures));
