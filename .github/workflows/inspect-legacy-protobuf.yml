@@ -7,6 +7,8 @@ on:
     paths:
       - "incoming/khmer-voice-6.5.apk"
       - ".github/workflows/inspect-legacy-protobuf.yml"
+      - "app/src/main/AndroidManifest.xml"
+      - "app/src/main/java/com/kula/khmervoicer8/KhmerVoiceTtsService.java"
 
 permissions:
   contents: read
@@ -60,11 +62,25 @@ jobs:
             echo
             echo "=== Classes mentioning Greco / buffered synthesis ==="
             grep -R -l -E "jniSyncSetupBuffered|initBufferedSession|SynthesisEngineSpecificRequest" "$SRC" || true
+            echo
+            echo "=== Original TTS language / voice discovery implementation ==="
+            grep -R -n -E "onGetVoices|onGetLanguage|onIsLanguageAvailable|onGetDefaultVoiceNameFor|onLoadVoice|onIsValidVoiceName|TextToSpeechService|setLanguage|Locale\\.forLanguageTag|Voice\\(" "$SRC" || true
+            echo
+            echo "=== Original synthesis queue / chunk / callback implementation ==="
+            grep -R -n -E "onSynthesizeText|SynthesisCallback|audioAvailable|speak\\(|synthesize|UtteranceProgressListener|onDone|onError|stop\\(" "$SRC" || true
           } > "$REPORT"
 
           # Preserve the complete decompiled controller and every class that
           # directly calls the buffered JNI methods or names the proto MIME type.
           grep -R -l -E "jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered|initBufferedSession|SynthesisEngineSpecificRequest" "$SRC"             | while IFS= read -r file; do
+                rel="${file#"$SRC"/}"
+                mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
+                cp "$file" "legacy-proto-audit/sources/$rel"
+              done
+
+          # Preserve original classes that define language/voice discovery and synthesis flow.
+          grep -R -l -E "onGetVoices|onGetLanguage|onIsLanguageAvailable|onGetDefaultVoiceNameFor|onLoadVoice|onIsValidVoiceName|TextToSpeechService|onSynthesizeText|SynthesisCallback|audioAvailable" "$SRC" \
+            | while IFS= read -r file; do
                 rel="${file#"$SRC"/}"
                 mkdir -p "legacy-proto-audit/sources/$(dirname "$rel")"
                 cp "$file" "legacy-proto-audit/sources/$rel"
