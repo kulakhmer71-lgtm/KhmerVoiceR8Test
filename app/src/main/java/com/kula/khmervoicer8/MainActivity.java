@@ -707,6 +707,11 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (exportTts != null) {
+            exportTts.stop();
+            exportTts.shutdown();
+            exportTts = null;
+        }
         if (receiverRegistered) {
             try { unregisterReceiver(downloadReceiver); } catch (IllegalArgumentException ignored) {}
             receiverRegistered = false;
