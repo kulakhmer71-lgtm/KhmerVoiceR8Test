@@ -20,12 +20,15 @@ public final class AndroidTtsController extends AbstractTtsController {
     private final Context context;
     // JNI field contract recovered from the original Khmer Voice 6.5 engine.
     // Native initialization looks up this exact instance field by name and type.
+    public final AssetManager mAssetManager;
+    // Retain the descriptive alias for Java callers; JNI resolves mAssetManager.
     public final AssetManager assetManager;
     private boolean loaded;
 
     public AndroidTtsController(Context context) {
         this.context = context.getApplicationContext();
-        this.assetManager = this.context.getAssets();
+        this.mAssetManager = this.context.getAssets();
+        this.assetManager = this.mAssetManager;
     }
 
     @Override public synchronized boolean loadJni() {
