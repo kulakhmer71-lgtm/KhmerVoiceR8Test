@@ -11,7 +11,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
-/** Android TTS service backed by the recovered Khmer Voice 6.5 ARM32 engine. */
+/** Android TTS service backed by the recovered PTS Khmer TTS By Kula engine (KHM R8 data). */
 public final class KhmerVoiceTtsService extends TextToSpeechService {
     private static final String LANG = "km";
     private static final String COUNTRY = "KH";
@@ -43,25 +43,25 @@ public final class KhmerVoiceTtsService extends TextToSpeechService {
     }
 
     /** Publish exactly one installed voice: Khmer (Cambodia). */
-    @Override protected Set<Voice> onGetVoices() {
+    @Override public Set<Voice> onGetVoices() {
         Set<Voice> voices = new HashSet<>();
         if (KhmerR8Runtime.isAvailable(this)) {
-            voices.add(new Voice("km-kh-x-khm-local", new Locale(LANG, COUNTRY),
+            voices.add(new Voice("PTS Khmer TTS By Kula", new Locale(LANG, COUNTRY),
                     Voice.QUALITY_HIGH, Voice.LATENCY_NORMAL, false,
                     Collections.<String>emptySet()));
         }
         return voices;
     }
 
-    @Override protected int onLoadVoice(String voiceName) {
-        if (!"km-kh-x-khm-local".equals(voiceName)) {
+    @Override public int onLoadVoice(String voiceName) {
+        if (!"PTS Khmer TTS By Kula".equals(voiceName)) {
             return TextToSpeech.LANG_NOT_SUPPORTED;
         }
         return onIsLanguageAvailable(LANG, COUNTRY, "");
     }
 
-    @Override protected boolean onIsValidVoiceName(String voiceName) {
-        return "km-kh-x-khm-local".equals(voiceName)
+    @Override public boolean onIsValidVoiceName(String voiceName) {
+        return "PTS Khmer TTS By Kula".equals(voiceName)
                 && KhmerR8Runtime.isAvailable(this);
     }
 
