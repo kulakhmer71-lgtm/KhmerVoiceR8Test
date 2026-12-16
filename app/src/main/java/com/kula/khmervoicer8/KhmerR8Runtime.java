@@ -238,11 +238,7 @@ final class KhmerR8Runtime {
                 // request instead of silently dropping source characters.
                 pendingWhitespace.append(piece);
             } else {
-                // Bound the size of each native request on low-memory/slow CPUs.
-                // Keep Khmer grapheme clusters intact and prefer whitespace
-                // boundaries so long paragraphs cannot create huge JNI sessions.
-                String completePiece = pendingWhitespace.toString() + piece;
-                pieces.addAll(splitOversizedSentence(completePiece, 160));
+                pieces.add(pendingWhitespace.toString() + piece);
                 pendingWhitespace.setLength(0);
             }
         }
@@ -264,47 +260,6 @@ final class KhmerR8Runtime {
                     "Sentence segmentation failed exact reconstruction; using one intact request.");
         }
         return pieces;
-    }
-
-    /**
-     * Split only unusually long sentence units into bounded native requests.
-     * BreakIterator character boundaries keep Khmer combining marks attached
-     * to their base character; whitespace is preferred when it fits the limit.
-     */
-    private static List<String> splitOversizedSentence(String sentence, int maxClusters) {
-        List<String> result = new ArrayList<>();
-        BreakIterator chars = BreakIterator.getCharacterInstance(Locale.forLanguageTag("km-KH"));
-        chars.setText(sentence);
-        List<Integer> boundaries = new ArrayList<>();
-        for (int p = chars.first(); p != BreakIterator.DONE; p = chars.next()) {
-            boundaries.add(p);
-        }
-        if (boundaries.size() <= maxClusters + 1) {
-            result.add(sentence);
-            return result;
-        }
-
-        int startIndex = 0;
-        while (startIndex < boundaries.size() - 1) {
-            int endIndex = Math.min(startIndex + maxClusters, boundaries.size() - 1);
-            if (endIndex < boundaries.size() - 1) {
-                int preferred = -1;
-                for (int i = endIndex; i > startIndex; i--) {
-                    int from = boundaries.get(i - 1);
-                    int to = boundaries.get(i);
-                    if (sentence.substring(from, to).matches("\\s+")) {
-                        preferred = i;
-                        break;
-                    }
-                }
-                if (preferred > startIndex) endIndex = preferred;
-            }
-            int from = boundaries.get(startIndex);
-            int to = boundaries.get(endIndex);
-            if (to > from) result.add(sentence.substring(from, to));
-            startIndex = endIndex;
-        }
-        return result;
     }
 
     static String lastError() {
