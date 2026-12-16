@@ -1,6 +1,8 @@
 package com.kula.khmervoicer8;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.app.DownloadManager;
 import android.os.Bundle;
 import android.os.Handler;
@@ -26,6 +28,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.net.HttpURLConnection;
@@ -83,10 +88,62 @@ public class MainActivity extends Activity {
             }
             String lastStage = getSharedPreferences("khm_r8_probe", MODE_PRIVATE)
                     .getString("last_stage", "មិនមានសញ្ញាសម្គាល់");
+            String crash = readProbeExitDiagnostic();
             show("Native Engine Probe បានបិទ ឬគាំង។ ដំណាក់កាលចុងក្រោយ៖ "
-                    + lastStage + "។ កម្មវិធីមេនៅបន្តដំណើរការ។");
+                    + lastStage + "។ " + crash + " កម្មវិធីមេនៅបន្តដំណើរការ។");
         }
     };
+
+    /**
+     * Read Android's own-process exit record after the isolated native probe dies.
+     * On Android 11+, native tombstone traces may be available to the owning app.
+     */
+    private String readProbeExitDiagnostic() {
+        if (android.os.Build.VERSION.SDK_INT < 30) {
+            return "Android មិនផ្ដល់ crash trace លម្អិតលើកំណែនេះទេ។";
+        }
+        try {
+            ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            if (manager == null) return "មិនអាចអានប្រវត្តិ process បានទេ។";
+            List<ApplicationExitInfo> exits =
+                    manager.getHistoricalProcessExitReasons(getPackageName(), 0, 8);
+            for (ApplicationExitInfo exit : exits) {
+                String process = exit.getProcessName();
+                if (process == null || !process.endsWith(":khm_r8_engine_probe")) continue;
+                String description = exit.getDescription();
+                String reason = "Exit reason=" + exit.getReason()
+                        + (description == null || description.isEmpty()
+                        ? "" : ", " + description);
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    try (InputStream trace = exit.getTraceInputStream()) {
+                        if (trace != null) {
+                            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                            byte[] buffer = new byte[4096];
+                            int count;
+                            while ((count = trace.read(buffer)) != -1
+                                    && bytes.size() < 32768) {
+                                int keep = Math.min(count, 32768 - bytes.size());
+                                bytes.write(buffer, 0, keep);
+                            }
+                            String traceText = bytes.toString(StandardCharsets.UTF_8.name());
+                            if (!traceText.isEmpty()) {
+                                String compact = traceText.replace('\n', ' ')
+                                        .replace('\r', ' ');
+                                if (compact.length() > 900) compact = compact.substring(0, 900);
+                                return reason + " Native trace: " + compact;
+                            }
+                        }
+                    } catch (Exception ignored) {
+                        // Exit reason remains useful even when Android withholds the trace.
+                    }
+                }
+                return reason + ". Native trace មិនអាចអានបាន។";
+            }
+            return "មិនទាន់មានកំណត់ត្រា crash សម្រាប់ Probe។";
+        } catch (Exception error) {
+            return "អាន crash record មិនបាន៖ " + error.getClass().getSimpleName();
+        }
+    }
 
     private final Runnable downloadPoll = new Runnable() {
         @Override public void run() {
