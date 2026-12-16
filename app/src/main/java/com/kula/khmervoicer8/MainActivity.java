@@ -264,7 +264,7 @@ public class MainActivity extends Activity {
         Button testVoice = new Button(this);
         testVoice.setText(tx("សាកល្បងគំរូសំឡេងខ្មែរ", "Test Khmer sample voice"));
         testVoice.setContentDescription(tx("ចុចដើម្បីសាកល្បងសំឡេងខ្មែរ", "Tap to play a Khmer voice sample"));
-        testVoice.setOnClickListener(v -> testKhmerSampleVoice());
+        testVoice.setOnClickListener(v -> startEngineProbe());
         content.addView(testVoice);
 
         // Diagnostic: report the exact voices and km-KH availability that
@@ -359,6 +359,31 @@ public class MainActivity extends Activity {
                         "Could not send the sample sentence to TTS. Code: ") + speakResult);
             }
         }, getPackageName());
+    }
+
+    /**
+     * Run the actual legacy KHM R8 native synthesis probe in its isolated process.
+     * The previous button only asked Android's TTS discovery API to speak and
+     * left the native-runtime status panel unchanged, which looked like no test ran.
+     */
+    private void startEngineProbe() {
+        if (engineProbeBound) {
+            show("ការសាកល្បង Native Engine កំពុងដំណើរការ។ សូមរង់ចាំ...");
+            return;
+        }
+        show("កំពុងភ្ជាប់ទៅ Native Engine Probe ដើម្បីសាកល្បងសំឡេង KHM R8...");
+        Intent intent = new Intent(this, LegacyEngineProbeService.class);
+        try {
+            boolean bound = bindService(intent, engineProbeConnection, Context.BIND_AUTO_CREATE);
+            engineProbeBound = bound;
+            if (!bound) {
+                show("មិនអាចចាប់ផ្ដើម Native Engine Probe បានទេ។ Android មិនអនុញ្ញាតឱ្យភ្ជាប់ Service។");
+            }
+        } catch (Exception error) {
+            engineProbeBound = false;
+            show("ចាប់ផ្ដើម Native Engine Probe មិនបាន៖ "
+                    + error.getClass().getSimpleName() + " - " + error.getMessage());
+        }
     }
 
     /**
