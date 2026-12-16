@@ -39,7 +39,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 
 public class MainActivity extends Activity {
-    private static final String VOICE_URL = "https://dl.google.com/edgedl/android/tts/v15/km-kh-x-khm-r8.zvoice";
     private TextView status;
     private TextView runtimeStatus;
     private TextToSpeech selfTestTts;
@@ -295,8 +294,9 @@ public class MainActivity extends Activity {
         content.addView(speedPicker);
 
         Button download = new Button(this);
-        download.setText(tx("ទាញយកទិន្នន័យសំឡេង KHM R8","Download KHM R8 voice data"));
-        download.setOnClickListener(v -> downloadVoice());
+        download.setText(tx("ដំឡើងទិន្នន័យ KHM R8 ដែលមានក្នុង APK ស្រាប់",
+                "Install KHM R8 data included in this APK"));
+        download.setOnClickListener(v -> installBundledVoice());
         content.addView(download);
         Button choose = new Button(this);
         choose.setText(tx("ជ្រើសរើស ZIP / ZVOICE ដើម្បីនាំចូល","Select ZIP / ZVOICE to import"));
@@ -561,6 +561,60 @@ public class MainActivity extends Activity {
         });
     }
 
+
+    /** Install the KHM R8 archive bundled inside this APK on first launch. */
+    private void installBundledVoice() {
+        if (processingDownload) {
+            show("កំពុងដំឡើងទិន្នន័យសំឡេងរួចហើយ។ សូមរង់ចាំ...");
+            return;
+        }
+        processingDownload = true;
+        show("កំពុងដំឡើងទិន្នន័យសំឡេង KHM R8 ពីក្នុង APK...");
+        new Thread(() -> {
+            File bundled = new File(getCacheDir(), "bundled-khm-r8.zip");
+            try {
+                if (KhmerR8Runtime.hasValidModelFiles(this)) {
+                    main.post(() -> {
+                        processingDownload = false;
+                        show("ទិន្នន័យសំឡេង KHM R8 មានរួចហើយក្នុងទូរស័ព្ទ។ មិនចាំបាច់ទាញយកទេ។");
+                        refreshRuntimeStatus();
+                    });
+                    return;
+                }
+                long size = 0L;
+                try (InputStream in = getAssets().open("khm-r8.zip");
+                     FileOutputStream out = new FileOutputStream(bundled)) {
+                    byte[] buffer = new byte[16384];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) {
+                        size += count;
+                        if (size > 16L * 1024L * 1024L) {
+                            throw new IllegalArgumentException("Bundled KHM R8 archive exceeds safety limit");
+                        }
+                        out.write(buffer, 0, count);
+                    }
+                    out.getFD().sync();
+                }
+                int files = VoicePackageInstaller.install(bundled, getFilesDir());
+                final long installedSize = size;
+                main.post(() -> {
+                    processingDownload = false;
+                    show("បានដំឡើងទិន្នន័យ KHM R8 ពីក្នុង APK ជោគជ័យ។ Files: "
+                            + files + " | " + installedSize + " bytes។");
+                    refreshRuntimeStatus();
+                    if (bundled.exists()) bundled.delete();
+                });
+            } catch (Exception error) {
+                String detail = error.getClass().getSimpleName()
+                        + (error.getMessage() == null ? "" : " - " + error.getMessage());
+                main.post(() -> {
+                    processingDownload = false;
+                    show("ដំឡើងទិន្នន័យសំឡេងក្នុង APK មិនបាន៖ " + detail);
+                    if (bundled.exists()) bundled.delete();
+                });
+            }
+        }, "khm-r8-bundled-install").start();
+    }
 
     private void downloadVoice() {
         try {
