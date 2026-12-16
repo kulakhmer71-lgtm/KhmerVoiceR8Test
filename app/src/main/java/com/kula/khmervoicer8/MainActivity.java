@@ -428,12 +428,8 @@ public class MainActivity extends Activity {
             report.append(runtime.modelPresent
                     ? "✓ កញ្ចប់ទិន្នន័យ KHM R8៖ បានដំឡើង និងផ្ទៀងផ្ទាត់\n"
                     : "✗ កញ្ចប់ទិន្នន័យ KHM R8៖ មិនទាន់មាន ឬមិនពេញលេញ\n");
-            report.append(runtime.nativeLoaded
-                    ? "✓ Native Library៖ បានផ្ទុក\n"
-                    : "✗ Native Library៖ មិនអាចផ្ទុកបាន\n");
-            report.append(runtime.ready
-                    ? "✓ Native Runtime៖ រាយការណ៍ថារួចរាល់ (ត្រូវសាកល្បងសំឡេងជាក់ស្ដែង)\n"
-                    : "✗ ម៉ាស៊ីនសំយោគ KHM R8៖ មិនទាន់រួចរាល់\n");
+            report.append("ℹ Native Library៖ មិនទាន់ផ្ទុកក្នុងកម្មវិធីមេទេ (ដើម្បីការពារការគាំង)\n");
+            report.append("ℹ Native Engine៖ នឹងផ្ទុកនៅក្នុង Process ដាច់ដោយឡែក នៅពេលសាកល្បងសំឡេង\n");
             report.append("ព័ត៌មាន៖ ").append(runtime.detail);
             main.post(() -> {
                 if (runtimeStatus != null) runtimeStatus.setText(translateStatus(report.toString()));
@@ -470,6 +466,8 @@ public class MainActivity extends Activity {
             {"នាំចូល Khmer TTS By Kula បានជោគជ័យ។", "Khmer TTS By Kula imported successfully."},
             {"ទាញយក និងនាំចូលបានជោគជ័យ។", "Download and import completed successfully."},
             {"កំពុងពិនិត្យ...", "Checking..."},
+            {"Native Library៖ មិនទាន់ផ្ទុកក្នុងកម្មវិធីមេទេ (ដើម្បីការពារការគាំង)", "Native library: deferred from the main app process for crash isolation"},
+            {"Native Engine៖ នឹងផ្ទុកនៅក្នុង Process ដាច់ដោយឡែក នៅពេលសាកល្បងសំឡេង", "Native engine: loads in an isolated process when speech is tested"},
             {"កំពុងសាកល្បងតំណ Google R8...", "Testing the Google R8 connection..."},
             {"កំពុងចាប់ផ្ដើមសេវា Khmer TTS By Kula...", "Starting Khmer TTS By Kula..."},
             {"សូមបញ្ចូលអត្ថបទខ្មែរជាមុនសិន។", "Please enter Khmer text first."},
