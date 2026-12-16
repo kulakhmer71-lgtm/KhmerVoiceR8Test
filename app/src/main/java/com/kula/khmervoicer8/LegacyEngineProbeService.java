@@ -72,8 +72,9 @@ public final class LegacyEngineProbeService extends Service {
                 throw new IllegalStateException("6.5 native engine rejected KHM R8 pipeline");
             }
 
-            markStage("បង្កើត PCM ពីអត្ថបទខ្មែរ");
-            byte[] pcm = LegacyTtsSynthesizer.synthesize(controller, hmm, TEST_TEXT);
+            markStage("ចាប់ផ្ដើមការសំយោគ PCM ខ្មែរ");
+            byte[] pcm = LegacyTtsSynthesizer.synthesize(
+                    controller, hmm, TEST_TEXT, this::markStage);
             pcmBytes = pcm.length;
             pcmGenerated = pcmBytes > 0;
 
@@ -148,8 +149,8 @@ public final class LegacyEngineProbeService extends Service {
     }
 
     private void markStage(String stage) {
-        // SharedPreferences are visible to the main process; commit before each
-        // risky JNI boundary so a native SIGSEGV still leaves a useful breadcrumb.
+        // Commit before each risky JNI boundary so a native SIGSEGV leaves a
+        // precise breadcrumb that the main process can read after the crash.
         getSharedPreferences("khm_r8_probe", MODE_PRIVATE)
                 .edit().putString("last_stage", stage).commit();
     }
