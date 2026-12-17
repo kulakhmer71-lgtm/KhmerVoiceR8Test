@@ -9,7 +9,7 @@ on:
       - "tools/test_flint_cpp_reader.cpp"
       - "tools/probe_flint_model_encodings.py"
       - "tools/tests/test_probe_flint_model_encodings.py"
-      - "docs/KHM_R8_FLINT_DECODING_INVESTIGATION.md"
+      - "docs/**"
       - "incoming/KHM-R8-ARM64-Native-Candidate.zip"
       - "incoming/khm-r8.zip"
       - "build.gradle"
