@@ -9,6 +9,13 @@ def releaseKeyAlias = System.getenv("KEY_ALIAS")
 def releaseKeyPassword = System.getenv("KEY_PASSWORD")
 
 android {
+    // This ARM64 test branch uses only our clean-room runtime; exclude the legacy 6.5 engine.
+    packaging {
+        jniLibs {
+            excludes += ['**/libtts_android.so', '**/libtts_android_neon.so']
+        }
+    }
+
     sourceSets {
         main {
             // Only the KHM R8 ZIP is staged as an APK asset; never bundle the source APK.
