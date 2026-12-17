@@ -1,0 +1,103 @@
+name: Khmer Voice R8 - ARM64-only isolated test APK
+
+on:
+  push:
+    branches: [ "test/arm64-only-khm-r8" ]
+    paths:
+      - "app/**"
+      - "incoming/KHM-R8-ARM64-Native-Candidate.zip"
+      - "incoming/khm-r8.zip"
+      - "build.gradle"
+      - "settings.gradle"
+      - ".github/workflows/arm64-only-khm-r8.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: khm-r8-arm64-only-test
+  cancel-in-progress: true
+
+jobs:
+  build-arm64-only:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated ARM64 test branch
+        uses: actions/checkout@v4
+
+      - name: Validate ARM64 native candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="incoming/KHM-R8-ARM64-Native-Candidate.zip"
+          test -s "$ZIP"
+          mkdir -p /tmp/arm64-candidate
+          unzip -q "$ZIP" -d /tmp/arm64-candidate
+          CANDIDATE="$(find /tmp/arm64-candidate -type f \( -path '*/lib/arm64-v8a/libtts_android.so' -o -name 'libgoogle_speech_sbg_tts_jni.so' \) -print -quit)"
+          if [ -z "$CANDIDATE" ]; then
+            echo "No ARM64 native candidate found."
+            exit 1
+          fi
+          file "$CANDIDATE"
+          readelf -h "$CANDIDATE" | grep -E 'Class:.*ELF64'
+          readelf -h "$CANDIDATE" | grep -E 'Machine:.*AArch64'
+          for symbol in jniConstruct jniDelete jniInit jniSyncSetupBuffered jniSyncReadBuffered jniSyncFinalizeBuffered; do
+            readelf -Ws "$CANDIDATE" | grep -F "$symbol" >/dev/null || {
+              echo "Missing JNI symbol: $symbol"
+              exit 1
+            }
+          done
+          DEST="app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$DEST"
+          install -m 0644 "$CANDIDATE" "$DEST/libtts_android.so"
+          readelf -h "$DEST/libtts_android.so" | grep -E 'Machine:.*AArch64'
+          sha256sum "$DEST/libtts_android.so"
+
+      - name: Set up Java and Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+
+      - name: Install Android platform, build tools, NDK and CMake
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.31.6"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Run tests and build ARM64-only APK
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -Parm64Only=true testDebugUnitTest assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk Khmer-Voice-R8-ARM64-only-test.apk
+
+      - name: Verify APK contains ARM64 only
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="Khmer-Voice-R8-ARM64-only-test.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libtts_android.so'
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
+          if unzip -l "$APK" | grep -q 'lib/armeabi-v7a/'; then
+            echo "FAIL: ARM32 library unexpectedly included in ARM64-only APK."
+            exit 1
+          fi
+          apkanalyzer manifest application-id "$APK" | grep -Fx 'com.kula.khmervoicer8'
+          echo "PASS: APK contains ARM64 native engine and KHM runtime only."
+
+      - name: Upload ARM64-only test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Khmer-Voice-R8-ARM64-only-test
+          path: Khmer-Voice-R8-ARM64-only-test.apk
+          if-no-files-found: error
+          retention-days: 14
