@@ -1,11 +1,14 @@
 package com.google.speech.tts.engine;
 
-import java.io.File;
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 
 /**
- * JNI boundary matching the original Khmer Voice 6.5 native library.
- * The legacy jniInit implementation calls GetStringUTFChars for both path
- * arguments, so the Java descriptor must remain (long, String, String).
+ * JNI boundary matching the owner class and instance-method ABI used by
+ * the supplied Khmer Voice 6.5 ARM32/ARM64 native libraries. Protobuf encoding is kept
+ * outside this class until the original message graph is ported.
  */
 public abstract class AbstractTtsController implements AutoCloseable {
     public static final int PIPELINE_BUFFER_INITIAL_SIZE = 32768;
@@ -14,7 +17,7 @@ public abstract class AbstractTtsController implements AutoCloseable {
 
     private native long jniConstruct();
     private native void jniDelete(long handle);
-    private native boolean jniInit(long handle, String pipelineFile, String projectDirectory);
+    private native boolean jniInit(long handle, String pipeline, String projectDirectory);
     private native void jniSyncFinalizeBuffered(long sessionHandle);
     private native byte[] jniSyncReadBuffered(long handle, long sessionHandle);
     private native long jniSyncSetupBuffered(long handle, byte[] synthesisRequest,
@@ -25,12 +28,16 @@ public abstract class AbstractTtsController implements AutoCloseable {
     public abstract void logInfo(String origin, String message);
 
     public synchronized boolean init(String pipelineFile, String projectDirectory) {
-        if (pipelineFile == null || projectDirectory == null) return false;
-        File pipeline = new File(pipelineFile);
-        if (!pipeline.isFile() || pipeline.length() == 0) {
-            logError("tts", "Pipeline file is missing or empty: " + pipelineFile);
+        try (InputStream input = new FileInputStream(pipelineFile)) {
+            return init(input, projectDirectory);
+        } catch (IOException error) {
+            logError("tts", "Unable to read pipeline file: " + error.getMessage());
             return false;
         }
+    }
+
+    public synchronized boolean init(InputStream pipelineInput, String projectDirectory) {
+        if (pipelineInput == null || projectDirectory == null) return false;
         if (!loadJni()) {
             logError("tts", "Failed to load the TTS JNI library for this process ABI");
             return false;
@@ -42,12 +49,10 @@ public abstract class AbstractTtsController implements AutoCloseable {
             return false;
         }
         try {
-            // Pass the file path, not its bytes: the original native method
-            // uses GetStringUTFChars on this argument.
-            isInitialized_ = jniInit(controllerRef_, pipelineFile, projectDirectory);
+            isInitialized_ = jniInit(controllerRef_, readUtf8(pipelineInput), projectDirectory);
             if (!isInitialized_) logError("tts", "Native engine rejected pipeline/project");
             return isInitialized_;
-        } catch (RuntimeException | LinkageError error) {
+        } catch (IOException | RuntimeException error) {
             logError("tts", "Pipeline initialization failed: " + error.getMessage());
             return false;
         }
@@ -57,7 +62,7 @@ public abstract class AbstractTtsController implements AutoCloseable {
         return isInitialized_;
     }
 
-    /** The two byte arrays are the original serialized protobuf requests. */
+    /** The two byte arrays must be the original serialized protobuf messages. */
     public synchronized long initBufferedSession(byte[] synthesisRequest,
                                                  byte[] engineSpecificRequest) {
         if (!isInitialized_ || controllerRef_ == 0L) {
@@ -91,5 +96,13 @@ public abstract class AbstractTtsController implements AutoCloseable {
 
     @Override public void close() {
         delete();
+    }
+
+    private static String readUtf8(InputStream input) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream(PIPELINE_BUFFER_INITIAL_SIZE);
+        byte[] buffer = new byte[2048];
+        int count;
+        while ((count = input.read(buffer)) > 0) output.write(buffer, 0, count);
+        return output.toString("UTF-8");
     }
 }
