@@ -9,14 +9,10 @@ def releaseKeyAlias = System.getenv("KEY_ALIAS")
 def releaseKeyPassword = System.getenv("KEY_PASSWORD")
 
 android {
-    // Package the separately verified ARM64 PATTS candidate under libtts_android.so.
-    // The original Khmer Voice 6.5 ARM32 NEON binary must never enter this ARM64 APK.
+    // Keep the KHM R8 diagnostic APK isolated from the 38 MB PATTS candidate.
+    // The candidate remains archived for research but is not packaged into this APK.
     packaging {
         jniLibs {
-            // Store ARM64 native libraries compressed in the downloadable APK.
-            // Android extracts them during installation; this reduces download size,
-            // not the installed native-code footprint.
-            useLegacyPackaging = true
             excludes += ['**/libtts_android_neon.so']
         }
     }
@@ -47,8 +43,7 @@ android {
         versionCode 4
         versionName '0.4-android17-screenreader'
 
-        // The recovered Khmer Voice 6.5 synthesis engine is ARM32-only.
-        // This test APK therefore contains the legacy ARM32 engine.
+        // This isolated test build targets ARM64 only; no legacy ARM32 engine is packaged.
         ndk {
             if (arm32OnlyBuild) {
                 abiFilters 'armeabi-v7a'
