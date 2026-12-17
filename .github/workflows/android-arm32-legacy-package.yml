@@ -96,3 +96,5 @@ jobs:
 # Rebuild with Android TTS voice discovery diagnostics.
 
 # Rebuild after SonicAudioProcessor API compatibility fix.
+
+# Trigger ARM32-only verification build; no build behavior changed.
