@@ -141,14 +141,7 @@ final class KhmerR8Runtime {
     }
 
     static int pauseAfterSentenceMs(String sentence) {
-        if (sentence == null || sentence.trim().isEmpty()) return 100;
-        String value = sentence.trim();
-        char last = value.charAt(value.length() - 1);
-        if (last == '។' || last == '៕' || last == '.' || last == '!' || last == '?'
-                || last == '…') return 260;
-        if (last == ';' || last == ':' || last == '៖') return 180;
-        if (last == ',' || last == '،') return 120;
-        return 100;
+        return KhmerR8PausePolicy.pauseAfterSentenceMs(sentence);
     }
 
     static String lastError() {
