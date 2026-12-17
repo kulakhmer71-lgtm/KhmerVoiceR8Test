@@ -20,6 +20,14 @@ bool Int(const std::string& s,int* v) {
  while(*e==' '||*e=='\n'||*e=='\r'||*e=='\t')++e;
  if(*e)return false; *v=static_cast<int>(n); return true;
 }
+bool UInt32(const std::string& s,uint32_t* v) {
+ const char* p=s.c_str(); while(*p==' '||*p=='\\n'||*p=='\\r'||*p=='\\t')++p;
+ if(*p<'0'||*p>'9')return false;
+ char* e=nullptr; unsigned long long n=strtoull(p,&e,10);
+ if(e==p||n>std::numeric_limits<uint32_t>::max())return false;
+ while(*e==' '||*e=='\\n'||*e=='\\r'||*e=='\\t')++e;
+ if(*e)return false; *v=static_cast<uint32_t>(n); return true;
+}
 bool Real(const std::string& s,double* v) {
  const char* p=s.c_str(); while(*p==' '||*p=='\n'||*p=='\r'||*p=='\t')++p;
  char* e=nullptr; double n=strtod(p,&e); if(e==p||!std::isfinite(n))return false;
@@ -57,10 +65,10 @@ bool ReadFlintHmmContainer(const std::string& path,FlintHmmModel* model,std::str
  if(b.compare(0,sizeof(sig)-1,sig)!=0){*error="Invalid PHONETIC-ARTS3 signature";return false;}
  size_t dsp=b.find("</DSP>"); if(dsp==std::string::npos){*error="Missing DSP header terminator";return false;}
  size_t hend=dsp+6; if(b.compare(hend,2,"\r\n")==0)hend+=2;else if(b.compare(hend,1,"\n")==0)++hend;
- std::string h=b.substr(0,hend),v; int checksum=0,type=0,gamma=0; double warp=0;
+ std::string h=b.substr(0,hend),v; uint32_t checksum=0; int type=0,gamma=0; double warp=0;
  if(h.find("<FLINT-HMM-VOICE>")==std::string::npos||
  !Tag(h,"COMPRESSION",&v)||!Int(v,&model->compression)||
- !Tag(h,"CHECKSUM",&v)||!Int(v,&checksum)||
+ !Tag(h,"CHECKSUM",&v)||!UInt32(v,&checksum)||
  !Tag(h,"VOICE-TYPE",&v)||!Int(v,&type)||
  !Tag(h,"SAMPLE-RATE",&v)||!Int(v,&model->sample_rate_hz)||
  !Tag(h,"FRAME-PERIOD",&v)||!Int(v,&model->frame_period)||
@@ -69,7 +77,7 @@ bool ReadFlintHmmContainer(const std::string& path,FlintHmmModel* model,std::str
   *error="Incomplete or malformed FLINT-HMM header";return false;
  }
  if(model->compression!=2||model->sample_rate_hz!=22050||model->frame_period!=109||
- type<=0||checksum<0||warp<=0||gamma<0){*error="Unexpected KHM R8 header values";return false;}
+ type<=0||warp<=0||gamma<0){*error="Unexpected KHM R8 header values";return false;}
  size_t mo=b.find("<MODELS>",hend); if(mo==std::string::npos){*error="Missing MODELS section";return false;}
  size_t pb=mo+8; if(b.compare(pb,2,"\r\n")==0)pb+=2;else if(b.compare(pb,1,"\n")==0)++pb;
  size_t me=b.find("</MODELS>",pb); if(me==std::string::npos||me<=pb){*error="Missing or empty model payload";return false;}
