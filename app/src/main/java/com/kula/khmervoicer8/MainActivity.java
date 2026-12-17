@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView runtimeStatus;
     private TextToSpeech selfTestTts;
+    private HandlerThread ttsInitThread;
     private int selfTestGeneration = 0;
     private TextView speedLabel;
     private float speechRate = 1.0f;
