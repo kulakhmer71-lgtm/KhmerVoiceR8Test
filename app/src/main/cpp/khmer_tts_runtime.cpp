@@ -49,10 +49,30 @@ std::string ToUtf8(JNIEnv* env, jstring value) {
 }
 
 bool InspectFarArchive(const std::string& path, std::string* summary) {
+    // Report container recognition separately from entry decoding. This helps
+    // distinguish an invalid/unknown archive header from a missing registered
+    // FST implementation or an unreadable embedded entry.
+    fst::FarHeader header;
+    if (!header.Read(path)) {
+        *summary = "OpenFst did not recognize the FAR header (type/magic/version): "
+                + path;
+        return false;
+    }
+
+    std::string far_type;
+    switch (header.FarType()) {
+        case fst::FarType::STTABLE: far_type = "STTABLE"; break;
+        case fst::FarType::STLIST: far_type = "STLIST"; break;
+        case fst::FarType::FST: far_type = "FST"; break;
+        default: far_type = "UNKNOWN"; break;
+    }
+
     std::unique_ptr<fst::FarReader<fst::StdArc>> reader(
             fst::FarReader<fst::StdArc>::Open(path));
     if (!reader) {
-        *summary = "OpenFst FAR reader rejected " + path;
+        *summary = "FAR header recognized as " + far_type
+                + " with arc_type=" + header.ArcType()
+                + ", but OpenFst could not open/decode its entries: " + path;
         return false;
     }
 
@@ -85,7 +105,8 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
         return false;
     }
     std::ostringstream output;
-    output << entries << " FST entries; first types: " << types.str();
+    output << far_type << ", arc_type=" << header.ArcType()
+           << ", " << entries << " FST entries; first types: " << types.str();
     *summary = output.str();
     return true;
 }
@@ -238,13 +259,10 @@ bool ValidateR8Assets(const std::string& root) {
         far_ok = far_ok && current_ok;
     }
     report << ". FAR readable: " << far_readable << "/3.";
-    // Stock OpenFst may not register Google's custom compact FST types
-    // embedded in these otherwise valid FAR containers. A decoder
-    // incompatibility is diagnostic information, not proof that the original
-    // voice package is corrupt. Keep source archives immutable and do not
-    // treat this preflight as synthesis readiness.
+    // FAR readability is only a grammar-container check. It does not decode
+    // the separate custom compact G2P FST, BLEX lexicon, or acoustic voice.
     if (!far_ok) {
-        report << " Stock OpenFst cannot decode one or more embedded custom FST types.";
+        report << " One or more FAR entry readers failed; source archives remain unchanged.";
     }
 
     g_backend_status = report.str()
