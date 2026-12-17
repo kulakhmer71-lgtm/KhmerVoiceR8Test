@@ -13,6 +13,10 @@ android {
     // The original Khmer Voice 6.5 ARM32 NEON binary must never enter this ARM64 APK.
     packaging {
         jniLibs {
+            // Store ARM64 native libraries compressed in the downloadable APK.
+            // Android extracts them during installation; this reduces download size,
+            // not the installed native-code footprint.
+            useLegacyPackaging = true
             excludes += ['**/libtts_android_neon.so']
         }
     }
