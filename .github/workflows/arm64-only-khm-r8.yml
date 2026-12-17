@@ -5,6 +5,7 @@ on:
     branches: [ "test/arm64-only-khm-r8" ]
     paths:
       - "app/**"
+      - "tools/far-inspector/**"
       - "incoming/KHM-R8-ARM64-Native-Candidate.zip"
       - "incoming/khm-r8.zip"
       - "build.gradle"
@@ -72,6 +73,21 @@ jobs:
           test "${#VOICES[@]}" -eq 1
           python3 tools/flint_voice_reader.py "${VOICES[0]}"
           python3 -m unittest tools/tests/test_flint_voice_reader.py -v
+
+      - name: Run host OpenFst inspection on all three KHM R8 FAR archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S tools/far-inspector -B /tmp/khm-r8-far-build -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/khm-r8-far-build --parallel 2
+          ROOT=/tmp/khm-r8-original
+          test -s "$ROOT/hmm/rewrite_android.far"
+          test -s "$ROOT/hmm/tokenize_and_classify_android.far"
+          test -s "$ROOT/hmm/verbalize_android.far"
+          /tmp/khm-r8-far-build/khm_r8_far_inspector \
+            "$ROOT/hmm/rewrite_android.far" \
+            "$ROOT/hmm/tokenize_and_classify_android.far" \
+            "$ROOT/hmm/verbalize_android.far"
 
       - name: Set up Java and Android SDK
         uses: actions/setup-java@v4
