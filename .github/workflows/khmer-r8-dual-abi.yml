@@ -1,4 +1,4 @@
-name: Khmer Voice R8 - ARM32 and ARM64 Debug APK
+name: Khmer Voice R8 - ARM64-only Debug APK
 on:
   push:
     branches: [ "work/khm-r8-native-engine" ]
@@ -34,16 +34,19 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Run Android lint, unit tests and build debug APK
-        run: gradle --no-daemon lintDebug testDebugUnitTest assembleDebug
+      - name: Run Android lint, unit tests and build ARM64-only debug APK
+        run: gradle --no-daemon lintDebug testDebugUnitTest assembleDebug -Parm64Only=true
 
-      - name: Verify packaged native ABIs
+      - name: Verify packaged native ABI is ARM64 only
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
-          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
+          if unzip -l "$APK" | grep -F 'lib/armeabi-v7a/'; then
+            echo "Unexpected ARM32 library found in ARM64-only APK"
+            exit 1
+          fi
 
       - name: Report APK size
         run: stat -c '%n %s bytes' app/build/outputs/apk/debug/app-debug.apk
@@ -51,6 +54,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Khmer-TTS-By-Kula-Dual-ABI-debug
+          name: Khmer-TTS-By-Kula-ARM64-only-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
