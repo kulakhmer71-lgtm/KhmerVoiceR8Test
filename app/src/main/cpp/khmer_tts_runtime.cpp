@@ -77,11 +77,43 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
         return false;
     }
 
+    // OpenFst may stop when it encounters a registered-but-unavailable
+    // Google/Phonetic-Arts compact FST implementation. Preserve the number of
+    // entries already decoded and inspect raw bytes for the type identifiers;
+    // a reader error is not evidence that the source archive is empty/corrupt.
+    auto raw_type_hints = [&path]() {
+        std::ifstream raw(path, std::ios::binary);
+        if (!raw) return std::string("unavailable");
+        const std::string bytes((std::istreambuf_iterator<char>(raw)),
+                                std::istreambuf_iterator<char>());
+        const std::array<const char*, 3> known_types = {{
+            "compact_low_order_label_densifying_2124_monotone_shrunk_store",
+            "compact_low_order_label_densifying_1124_monotone_array_ilabel_lookahead",
+            "compact_low_order_label_densifying_1124_monotone_shrunk_store"
+        }};
+        std::ostringstream found;
+        bool first = true;
+        for (const char* type : known_types) {
+            if (bytes.find(type) != std::string::npos) {
+                if (!first) found << ", ";
+                found << type;
+                first = false;
+            }
+        }
+        return first ? std::string("no known raw type marker found") : found.str();
+    };
+
     size_t entries = 0;
     std::ostringstream types;
     while (!reader->Done()) {
         if (reader->Error()) {
-            *summary = "FAR reader reported an error while reading: " + path;
+            std::ostringstream detail;
+            detail << "OpenFst FAR read error after " << entries
+                   << " readable entries; source archive is NOT proven empty "
+                      "or corrupt. Embedded custom FST type marker(s): "
+                   << raw_type_hints() << ". Missing FST registration/decoder "
+                      "support is the current blocker: " << path;
+            *summary = detail.str();
             return false;
         }
         // This pinned OpenFst revision returns a pointer from GetFst().
@@ -101,8 +133,20 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
         }
         reader->Next();
     }
-    if (reader->Error() || entries == 0) {
-        *summary = "FAR archive is empty or reported a read error: " + path;
+    if (reader->Error()) {
+        std::ostringstream detail;
+        detail << "OpenFst FAR read error after " << entries
+               << " readable entries; source archive is NOT proven empty "
+                  "or corrupt. Embedded custom FST type marker(s): "
+               << raw_type_hints() << ". Missing FST registration/decoder "
+                  "support is the current blocker: " << path;
+        *summary = detail.str();
+        return false;
+    }
+    if (entries == 0) {
+        *summary = "FAR header was recognized but no embedded FST entries "
+                   "were decoded; this alone does not prove the archive is "
+                   "empty or corrupt: " + path;
         return false;
     }
     std::ostringstream output;
