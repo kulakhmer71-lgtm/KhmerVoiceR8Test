@@ -63,6 +63,43 @@ jobs:
           readelf -h "$DEST/libtts_android.so" | grep -E 'Machine:.*AArch64'
           sha256sum "$DEST/libtts_android.so"
 
+      - name: Inspect ARM64 candidate for KHM R8 FAR/FST reader support
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIB="app/src/main/jniLibs/arm64-v8a/libtts_android.so"
+          test -s "$LIB"
+          mkdir -p diagnostics
+          REPORT=diagnostics/arm64-candidate-fst-support.txt
+          {
+            echo "ARM64 candidate static compatibility inspection"
+            echo "Library: $LIB"
+            file "$LIB"
+            readelf -h "$LIB" | grep -E 'Class:|Machine:'
+            echo
+            echo "=== Candidate shared libraries in supplied ZIP ==="
+            find /tmp/arm64-candidate -type f -name '*.so' -print | sort
+            echo
+            echo "=== Candidate dependency list ==="
+            readelf -d "$LIB" | grep -E 'NEEDED|SONAME' || true
+            echo
+            echo "=== FST registration / custom-type string evidence ==="
+            for token in \
+              compact_low_order_1124_shrunk_array \
+              compact_low_order_label_densifying_2124_monotone_shrunk_store \
+              compact_low_order_label_densifying_1124_monotone_array_ilabel_lookahead \
+              GenericRegister FstRegister fst.so; do
+              if strings -a "$LIB" | grep -F -m 1 "$token"; then
+                echo "FOUND: $token"
+              else
+                echo "NOT FOUND: $token"
+              fi
+            done
+            echo
+            echo "NOTE: String presence/absence is static evidence only; it does not prove that the library can load or decode the R8 FAR archives."
+          } | tee "$REPORT"
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Inspect the original KHM R8 FLINT voice without modifying it
         shell: bash
         run: |
@@ -75,6 +112,8 @@ jobs:
           python3 -m unittest tools/tests/test_flint_voice_reader.py -v
 
       - name: Run host OpenFst inspection on all three KHM R8 FAR archives
+        id: far_inspection
+        continue-on-error: true
         shell: bash
         run: |
           set -euo pipefail
@@ -105,6 +144,19 @@ jobs:
             "$REWRITE" \
             "$TOKENIZE" \
             "$VERBALIZE"
+
+      - name: Record FAR inspection outcome without hiding failures
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p diagnostics
+          if [ "${{ steps.far_inspection.outcome }}" = "success" ]; then
+            echo "HOST FAR INSPECTION: PASS" | tee diagnostics/far-inspection-outcome.txt
+          else
+            echo "HOST FAR INSPECTION: FAIL (Android diagnostic build will continue; this is not a FAR-readability pass)." | tee diagnostics/far-inspection-outcome.txt
+          fi
+          cat diagnostics/far-inspection-outcome.txt >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Java and Android SDK
         uses: actions/setup-java@v4
@@ -165,7 +217,9 @@ jobs:
       - name: Upload ARM64-only test APK
         uses: actions/upload-artifact@v4
         with:
-          name: Khmer-Voice-R8-ARM64-only-test
-          path: Khmer-Voice-R8-ARM64-only-test.apk
+          name: Khmer-Voice-R8-ARM64-diagnostic-test
+          path: |
+            Khmer-Voice-R8-ARM64-only-test.apk
+            diagnostics/
           if-no-files-found: error
           retention-days: 14
