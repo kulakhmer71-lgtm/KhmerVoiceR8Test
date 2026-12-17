@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  */
 final class EnglishUsPronunciation {
     private static final Pattern LATIN_WORD =
-            Pattern.compile("[A-Za-z]+(?:['’][A-Za-z]+)?");
+            Pattern.compile("(?<![A-Za-z0-9])[A-Za-z]+(?:['’][A-Za-z]+)?(?![A-Za-z0-9])");
     private static final Pattern ALL_CAPS = Pattern.compile("[A-Z]{2,8}");
     private static final java.util.Set<String> INITIALISMS = new java.util.HashSet<>(java.util.Arrays.asList(
             "ABC", "AI", "API", "CPU", "DVD", "FAQ", "GPS", "HTML", "HTTP", "ID", "IP", "PDF", "RAM", "SIM",
