@@ -17,17 +17,15 @@ import java.util.Arrays;
  */
 public final class AndroidTtsController extends AbstractTtsController {
     private static final String TAG = "AndroidTtsController";
-    private final Context context;
-    // JNI field contract recovered from the original Khmer Voice 6.5 engine.
-    // Native initialization looks up this exact instance field by name and type.
-    public final AssetManager mAssetManager;
-    // Retain the descriptive alias for Java callers; JNI resolves mAssetManager.
+    // Keep the original field names/types used by the Khmer Voice 6.5 JNI layer.
+    public final Context mContext;
+    public AssetManager mAssetManager;
     public final AssetManager assetManager;
     private boolean loaded;
 
     public AndroidTtsController(Context context) {
-        this.context = context.getApplicationContext();
-        this.mAssetManager = this.context.getAssets();
+        this.mContext = context;
+        this.mAssetManager = this.mContext.getAssets();
         this.assetManager = this.mAssetManager;
     }
 
