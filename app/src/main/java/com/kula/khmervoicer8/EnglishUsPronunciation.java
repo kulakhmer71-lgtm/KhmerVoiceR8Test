@@ -9,11 +9,9 @@ import java.util.regex.Pattern;
 /**
  * Offline American-English pronunciation preparation for the single KHM R8
  * service. Known words use a reviewed pronunciation lexicon; other words use
- * grapheme-to-sound rules instead of spelling every letter as a letter name.
- *
- * Output is a Khmer-script pronunciation approximation because the KHM R8
- * acoustic model is Khmer. This is not a replacement TTS engine and it does
- * not modify Khmer-script spans.
+ * conservative grapheme-to-sound rules. Khmer-script spans and punctuation
+ * pass through unchanged. English is respelled in Khmer script because this
+ * app intentionally sends all speech through the KHM R8 acoustic model.
  */
 final class EnglishUsPronunciation {
     private static final Pattern LATIN_WORD =
@@ -21,7 +19,7 @@ final class EnglishUsPronunciation {
     private static final Pattern ALL_CAPS = Pattern.compile("[A-Z]{2,8}");
     private static final java.util.Set<String> INITIALISMS = new java.util.HashSet<>(java.util.Arrays.asList(
             "ABC", "AI", "API", "CPU", "DVD", "FAQ", "GPS", "HTML", "HTTP", "ID", "IP", "PDF", "RAM", "SIM",
-            "SMS", "SSD", "TV", "USB", "USA", "URL", "VIP", "VPN", "WWW", "WiFi".toUpperCase(Locale.US)
+            "SMS", "SSD", "TV", "TTS", "USB", "USA", "URL", "VIP", "VPN", "WWW", "WIFI"
     ));
 
     private static final Map<String, String> WORDS = new HashMap<>();
@@ -72,9 +70,8 @@ final class EnglishUsPronunciation {
         add("screen","ស្គ្រីន"); add("reader","រីដើរ"); add("talkback","ថកបែក");
         add("language","ឡែងហ្គ្វិច"); add("dictionary","ឌិកសិនេរី");
         add("pronunciation","ប្រណាន់ស៊ីអេសិន"); add("beautiful","ប្យូធីហ្វុល");
-        add("because","ប៊ីខស"); add("people","ពីផុល"); add("every","អេវរី");
-        add("very","វេរី"); add("really","រីអាលី"); add("world","វើលដ");
-        add("hello","ហេឡូ"); add("okay","អូខេ"); add("ok","អូខេ");
+        add("because","ប៊ីខស"); add("every","អេវរី"); add("very","វេរី");
+        add("really","រីអាលី"); add("world","វើលដ"); add("okay","អូខេ"); add("ok","អូខេ");
         add("one","វ៉ាន់"); add("two","ធូ"); add("three","ថ្រី");
         add("four","ហ្វ័រ"); add("five","ហ្វៃវ"); add("six","ស៊ីកស");
         add("seven","សេវិន"); add("eight","អេត"); add("nine","ណាញន");
@@ -82,335 +79,103 @@ final class EnglishUsPronunciation {
         add("percent","ពើរសេនត"); add("email","អ៊ីមែល"); add("website","វេបសាយត");
         add("internet","អ៊ីនធើរណេត"); add("wifi","វ៉ាយហ្វាយ");
         add("cpu","ស៊ី ភី យូ"); add("ram","រែម"); add("usb","យូ អេស ប៊ី");
-        add("api","អេ ភី អាយ"); add("app","អែប"); add("application","អែផ្លីខេសិន");
-        add("about","អឹបៅត");
-        add("above","អឹបាវ");
-        add("across","អឹខ្រស");
-        add("after","អែហ្វធើរ");
-        add("again","អឹហ្គេន");
-        add("against","អឹហ្គេនស្ត");
-        add("almost","អលម៉ូស្ត");
-        add("also","អលសូ");
-        add("always","អលវ៉េយស");
-        add("another","អឹណាដើរ");
-        add("any","អេនី");
-        add("anything","អេនីថីង");
-        add("around","អឹរ៉ៅនដ");
-        add("away","អឹវេ");
-        add("back","បែក");
-        add("before","ប៊ីហ្វ័រ");
-        add("behind","ប៊ីហាយនដ");
-        add("between","ប៊ីធ្វីន");
-        add("both","បោថ");
-        add("bring","ប្រីង");
-        add("build","ប៊ីលដ");
-        add("business","ប៊ីហ្សនេស");
-        add("change","ឆេនច");
-        add("children","ឆិលដ្រេន");
-        add("city","ស៊ីធី");
-        add("come","ខាំ");
-        add("different","ឌីហ្វឺរិនត");
-        add("done","ដាន់");
-        add("down","ដៅន");
-        add("each","អ៊ីច");
-        add("early","អើរលី");
-        add("enough","អ៊ីណាហ្វ");
-        add("even","អ៊ីវិន");
-        add("ever","អេវើរ");
-        add("everything","អេវរីថីង");
-        add("example","អិហ្សែមផុល");
-        add("first","ហ្វើស្ត");
-        add("follow","ហ្វឡូ");
-        add("found","ហ្វៅនដ");
-        add("give","ហ្គីវ");
-        add("going","ហ្គោអ៊ីង");
-        add("great","ហ្គ្រេត");
-        add("group","ហ្គ្រូប");
-        add("having","ហែវីង");
-        add("here","ហៀរ");
-        add("high","ហាយ");
-        add("important","អ៊ីមផរថិនត");
-        add("into","អ៊ីនធូ");
-        add("just","ចាស់");
-        add("keep","ឃីប");
-        add("kind","ខាយនដ");
-        add("large","ឡាច");
-        add("last","ឡែស្ត");
-        add("later","ឡេធើរ");
-        add("learn","ឡើន");
-        add("leave","លីវ");
-        add("left","ឡេហ្វត");
-        add("life","ឡាយហ្វ");
-        add("little","លីធុល");
-        add("long","ឡង");
-        add("made","ម៉េដ");
-        add("make","មេក");
-        add("many","ម៉េនី");
-        add("might","ម៉ាយត");
-        add("more","ម៉័រ");
-        add("most","ម៉ូស្ត");
-        add("much","ម៉ាច");
-        add("must","ម៉ាស់ត");
-        add("never","ណេវើរ");
-        add("new","ញូ");
-        add("next","ណិចស្ត");
-        add("often","អហ្វិន");
-        add("only","អូនលី");
-        add("other","អាដើរ");
-        add("over","អូវើរ");
-        add("part","ផាត");
-        add("place","ផ្លេស");
-        add("point","ផយនត");
-        add("possible","ផស៊ីបុល");
-        add("put","ផុត");
-        add("question","ឃ្វេសឆិន");
-        add("right","រ៉ាយត");
-        add("same","សេម");
-        add("say","សេ");
-        add("said","សេដ");
-        add("show","សូ");
-        add("since","ស៊ីនស");
-        add("small","ស្មល");
-        add("something","សាំថីង");
-        add("sometimes","សាំថាយមស");
-        add("still","ស្ទីល");
-        add("such","សាច");
-        add("sure","សួរ");
-        add("take","ថេក");
-        add("tell","ថែល");
-        add("than","ដែន");
-        add("then","ដេន");
-        add("there","ដែរ");
-        add("thing","ថីង");
-        add("through","ថ្រូ");
-        add("though","ដោ");
-        add("thought","ថត");
-        add("together","ធូហ្គេដើរ");
-        add("too","ធូ");
-        add("try","ត្រាយ");
-        add("under","អាន់ដើរ");
-        add("until","អាន់ធីល");
-        add("use","យូស");
-        add("used","យូស្ត");
-        add("using","យូស៊ីង");
-        add("usually","យូហ្សួលី");
-        add("while","វ៉ាយល");
-        add("without","វីដៅត");
-        add("woman","វូមិន");
-        add("women","វីមិន");
-        add("young","យ៉ាង");
-        add("couldn't","ខុដិនត");
-        add("wouldn't","វុដិនត");
-        add("shouldn't","ស៊ុដិនត");
-        add("haven't","ហែវិនត");
-        add("hasn't","ហែសិនត");
-        add("wasn't","វ៉ាស់ិនត");
-        add("weren't","វើរនត");
-        add("they'll","ដេល");
-        add("we'll","វីល");
-        add("you'll","យូល");
-        add("they'd","ដេដ");
-        add("we'd","វីដ");
-        add("yourself","យ័រសែលហ្វ");
-        add("themselves","ដឹមសែលវស");
-        add("microsoft","ម៉ៃក្រូសូហ្វត");
-        add("screenshot","ស្គ្រីនសត");
-        add("software","សូហ្វវែរ");
-        add("hardware","ហាដវែរ");
-        add("settings","សេតធីងស");
-        add("keyboard","ឃីបត");
-        add("display","ឌីសផ្លេ");
-        add("update","អាប់ដេត");
-        add("download","ដោនឡូដ");
-        add("upload","អាប់ឡូដ");
-        add("install","អ៊ីនស្តល");
-        add("version","វើរហ្សិន");
-        add("model","ម៉ដល");
-        add("battery","បែធើរី");
-        add("network","ណេតវើក");
-        add("message","មេសិច");
-        add("system","ស៊ីស្ទឹម");
-        add("accessibility","អែខសេស៊ីប៊ីលីធី");
-        add("screenreader","ស្គ្រីនរីដើរ");
-        // Additional high-frequency American English words, reviewed as
-        // whole-word entries so the Khmer acoustic model does not spell them
-        // letter-by-letter or guess from irregular English spelling.
-        add("welcome","វែលខឹម");
-        add("worldwide","វើលដវ៉ាយដ");
-        add("welcome back","វែលខឹម បែក");
-        add("name","ណេម");
-        add("please","ផ្លីស");
-        add("sorry","សារី");
-        add("excuse","អិចស្គ្យូស");
-        add("excuse me","អិចស្គ្យូស មី");
-        add("welcome","វែលខឹម");
-        add("new","ញូ");
-        add("old","អូលដ");
-        add("long","ឡង");
-        add("short","សរត");
-        add("fast","ហ្វែស្ត");
-        add("slow","ស្លោ");
-        add("correct","ខឺរ៉ិចត");
-        add("incorrect","អ៊ីនខឺរ៉ិចត");
-        add("clear","ខ្លៀរ");
-        add("clearly","ខ្លៀរលី");
-        add("sound","សៅនដ");
-        add("sounds","សៅនដស");
-        add("pronounce","ប្រណៅនស");
-        add("pronounced","ប្រណៅនស្ត");
-        add("speech","ស្ពីច");
-        add("text","ថិចស្ត");
-        add("sentence","សេនធិនស");
-        add("sentences","សេនធិនស៊ីស");
-        add("number","ណាំបើរ");
-        add("numbers","ណាំបើរស");
-        add("letter","ឡេធើរ");
-        add("letters","ឡេធើរស");
-        add("capital","ខែពីថល");
-        add("lowercase","ឡោអើរខេស");
-        add("uppercase","អាប់អើរខេស");
-        add("menu","មេនយូ");
-        add("select","ស៊ីឡិចត");
-        add("selected","ស៊ីឡិចធីដ");
-        add("selection","ស៊ីឡិចសិន");
-        add("available","អឹវេឡឹបុល");
-        add("unavailable","អាន់អឹវេឡឹបុល");
-        add("language","ឡែងហ្គ្វិច");
-        add("languages","ឡែងហ្គ្វិចស");
-        add("khmer","ខ្មែរ");
-        add("cambodia","ខេមបូឌា");
-        add("cambodian","ខេមបូឌាន");
-        add("russian","រ៉ាស្សិន");
-        add("russia","រ៉ាស្សា");
-        add("english","អ៊ីងលីស");
-        add("american","អាមេរីខិន");
-        add("pronunciation","ប្រណាន់ស៊ីអេសិន");
-        add("vowel","វ៉ៅអែល");
-        add("vowels","វ៉ៅអែលស");
-        add("consonant","ខនសឹណិនត");
-        add("consonants","ខនសឹណិនតស");
-        add("grammar","ហ្គ្រែមើរ");
-        add("dictionary","ឌិកសិនេរី");
-        add("settings","សេតធីងស");
-        add("preferred","ប្រីហ្វើរដ");
-        add("engine","អែនជិន");
-        add("system","ស៊ីស្ទឹម");
-        add("voice","វយស");
-        add("voices","វយស៊ីស");
-        add("rate","រេត");
-        add("pitch","ភិច");
-        add("speed","ស្ពីដ");
-        add("download","ដោនឡូដ");
-        add("install","អ៊ីនស្តល");
-        add("installed","អ៊ីនស្តលដ");
-        add("update","អាប់ដេត");
-        add("updated","អាប់ដេធីដ");
-        add("compatible","ខឹមផែធីបុល");
-        add("compatibility","ខឹមផែធីប៊ីលីធី");
-        add("latest","ឡេធីស្ត");
-        add("version","វើរហ្សិន");
-        add("device","ឌីវ៉ាយស");
-        add("phone","ហ្វូន");
-        add("screen","ស្គ្រីន");
-        add("reader","រីដើរ");
-        add("accessibility","អែខសេស៊ីប៊ីលីធី");
-        add("talkback","ថកបែក");
-        add("application","អែផ្លីខេសិន");
-        add("program","ប្រូហ្គ្រែម");
-        add("problem","ប្រប្លឹម");
-        add("problems","ប្រប្លឹមស");
-        add("issue","អ៊ីស្យូ");
-        add("error","អេរើរ");
-        add("warning","វ៉រនីង");
-        add("message","មេសិច");
-        add("information","អ៊ីនហ្វរមេសិន");
-        add("continue","ខឹនធីនយូ");
-        add("cancel","ខែនសល");
-        add("confirm","ខឹនហ្វើម");
-        add("finish","ហ្វីនីស");
-        add("finished","ហ្វីនីស្ត");
-        add("ready","រេឌី");
-        add("working","វើគីង");
-        add("testing","ថេស្ទីង");
-        add("example","អិហ្សែមផុល");
-        add("again","អឹហ្គេន");
-        add("repeat","រីភីត");
-        add("repeatable","រីភីធឹបុល");
-        add("always","អលវ៉េយស");
-        add("sometimes","សាំថាយមស");
-        add("never","ណេវើរ");
-        add("every","អេវរី");
-        add("everyone","អេវរីវ៉ាន់");
-        add("everything","អេវរីថីង");
-        add("something","សាំថីង");
-        add("nothing","ណាថីង");
-        add("because","ប៊ីខស");
-        add("between","ប៊ីធ្វីន");
-        add("different","ឌីហ្វឺរិនត");
-        add("important","អ៊ីមផរថិនត");
-        add("possible","ផស៊ីបុល");
-        add("probably","ប្របឹប្លី");
-        add("exactly","អិហ្សែកលី");
-        add("actually","អែចឈួលី");
-        add("especially","អិស្ពេសលី");
-        add("beautiful","ប្យូធីហ្វុល");
-        add("better","បេធើរ");
-        add("best","បេស្ត");
-        add("goodbye","ហ្គុដបាយ");
-        add("goodnight","ហ្គុដណៃត");
-        add("thank you","ថែងឃ្យូ");
-        add("thank you very much","ថែងឃ្យូ វេរី ម៉ាច");
-        add("how are you","ហៅ អារ យូ");
+        add("gps","ជី ភី អេស"); add("api","អេ ភី អាយ"); add("app","អែប");
+        add("application","អែផ្លីខេសិន"); add("about","អឹបៅត");
+        add("above","អឹបាវ"); add("across","អឹខ្រស"); add("after","អែហ្វធើរ");
+        add("again","អឹហ្គេន"); add("against","អឹហ្គេនស្ត"); add("almost","អលម៉ូស្ត");
+        add("also","អលសូ"); add("always","អលវ៉េយស"); add("another","អឹណាដើរ");
+        add("any","អេនី"); add("anything","អេនីថីង"); add("around","អឹរ៉ៅនដ");
+        add("away","អឹវេ"); add("back","បែក"); add("before","ប៊ីហ្វ័រ");
+        add("behind","ប៊ីហាយនដ"); add("between","ប៊ីធ្វីន"); add("both","បោថ");
+        add("bring","ប្រីង"); add("build","ប៊ីលដ"); add("business","ប៊ីហ្សនេស");
+        add("change","ឆេនច"); add("children","ឆិលដ្រេន"); add("city","ស៊ីធី");
+        add("come","ខាំ"); add("different","ឌីហ្វឺរិនត"); add("done","ដាន់");
+        add("down","ដៅន"); add("each","អ៊ីច"); add("early","អើរលី");
+        add("enough","អ៊ីណាហ្វ"); add("even","អ៊ីវិន"); add("ever","អេវើរ");
+        add("everything","អេវរីថីង"); add("example","អិហ្សែមផុល");
+        add("first","ហ្វើស្ត"); add("follow","ហ្វឡូ"); add("found","ហ្វៅនដ");
+        add("give","ហ្គីវ"); add("going","ហ្គោអ៊ីង"); add("great","ហ្គ្រេត");
+        add("group","ហ្គ្រូប"); add("having","ហែវីង"); add("here","ហៀរ");
+        add("high","ហាយ"); add("important","អ៊ីមផរថិនត"); add("into","អ៊ីនធូ");
+        add("just","ចាស់"); add("keep","ឃីប"); add("kind","ខាយនដ");
+        add("large","ឡាច"); add("last","ឡែស្ត"); add("later","ឡេធើរ");
+        add("learn","ឡើន"); add("leave","លីវ"); add("left","ឡេហ្វត");
+        add("life","ឡាយហ្វ"); add("little","លីធុល"); add("long","ឡង");
+        add("made","ម៉េដ"); add("make","មេក"); add("many","ម៉េនី");
+        add("might","ម៉ាយត"); add("more","ម៉័រ"); add("most","ម៉ូស្ត");
+        add("much","ម៉ាច"); add("must","ម៉ាស់ត"); add("never","ណេវើរ");
+        add("new","ញូ"); add("next","ណិចស្ត"); add("often","អហ្វិន");
+        add("only","អូនលី"); add("other","អាដើរ"); add("over","អូវើរ");
+        add("part","ផាត"); add("place","ផ្លេស"); add("point","ផយនត");
+        add("possible","ផស៊ីបុល"); add("put","ផុត"); add("question","ឃ្វេសឆិន");
+        add("right","រ៉ាយត"); add("same","សេម"); add("say","សេ");
+        add("said","សេដ"); add("show","សូ"); add("since","ស៊ីនស");
+        add("small","ស្មល"); add("something","សាំថីង"); add("sometimes","សាំថាយមស");
+        add("still","ស្ទីល"); add("such","សាច"); add("sure","សួរ");
+        add("take","ថេក"); add("tell","ថែល"); add("than","ដែន");
+        add("then","ដេន"); add("there","ដែរ"); add("thing","ថីង");
+        add("through","ថ្រូ"); add("though","ដោ"); add("thought","ថត");
+        add("together","ធូហ្គេដើរ"); add("too","ធូ"); add("try","ត្រាយ");
+        add("under","អាន់ដើរ"); add("until","អាន់ធីល"); add("use","យូស");
+        add("used","យូស្ត"); add("using","យូស៊ីង"); add("usually","យូហ្សួលី");
+        add("while","វ៉ាយល"); add("without","វីដៅត"); add("woman","វូមិន");
+        add("women","វីមិន"); add("young","យ៉ាង");
+        add("couldn't","ខុដិនត"); add("wouldn't","វុដិនត"); add("shouldn't","ស៊ុដិនត");
+        add("haven't","ហែវិនត"); add("hasn't","ហែសិនត"); add("wasn't","វ៉ាស់ិនត");
+        add("weren't","វើរនត"); add("they'll","ដេល"); add("we'll","វីល");
+        add("you'll","យូល"); add("they'd","ដេដ"); add("we'd","វីដ");
+        add("yourself","យ័រសែលហ្វ"); add("themselves","ដឹមសែលវស");
+        add("microsoft","ម៉ៃក្រូសូហ្វត"); add("screenshot","ស្គ្រីនសត");
+        add("software","សូហ្វវែរ"); add("hardware","ហាដវែរ");
+        add("settings","សេតធីងស"); add("keyboard","ឃីបត"); add("display","ឌីសផ្លេ");
+        add("update","អាប់ដេត"); add("download","ដោនឡូដ"); add("upload","អាប់ឡូដ");
+        add("install","អ៊ីនស្តល"); add("version","វើរហ្សិន"); add("model","ម៉ដល");
+        add("battery","បែធើរី"); add("network","ណេតវើក"); add("message","មេសិច");
+        add("system","ស៊ីស្ទឹម"); add("accessibility","អែខសេស៊ីប៊ីលីធី");
+        add("screenreader","ស្គ្រីនរីដើរ"); add("welcome","វែលខឹម");
+        add("worldwide","វើលដវ៉ាយដ"); add("sorry","សារី");
+        add("excuse","អិចស្គ្យូស"); add("old","អូលដ"); add("short","សរត");
+        add("fast","ហ្វែស្ត"); add("slow","ស្លោ"); add("correct","ខឺរ៉ិចត");
+        add("incorrect","អ៊ីនខឺរ៉ិចត"); add("clear","ខ្លៀរ"); add("clearly","ខ្លៀរលី");
+        add("sound","សៅនដ"); add("sounds","សៅនដស"); add("pronounce","ប្រណៅនស");
+        add("pronounced","ប្រណៅនស្ត"); add("speech","ស្ពីច"); add("text","ថិចស្ត");
+        add("sentence","សេនធិនស"); add("sentences","សេនធិនស៊ីស");
+        add("number","ណាំបើរ"); add("numbers","ណាំបើរស");
+        add("letters","ឡេធើរស"); add("capital","ខែពីថល");
+        add("lowercase","ឡោអើរខេស"); add("uppercase","អាប់អើរខេស");
+        add("menu","មេនយូ"); add("select","ស៊ីឡិចត"); add("selected","ស៊ីឡិចធីដ");
+        add("selection","ស៊ីឡិចសិន"); add("available","អឹវេឡឹបុល");
+        add("unavailable","អាន់អឹវេឡឹបុល"); add("languages","ឡែងហ្គ្វិចស");
+        add("khmer","ខ្មែរ"); add("cambodia","ខេមបូឌា"); add("cambodian","ខេមបូឌាន");
+        add("russian","រ៉ាស្សិន"); add("russia","រ៉ាស្សា");
+        add("vowel","វ៉ៅអែល"); add("vowels","វ៉ៅអែលស");
+        add("consonant","ខនសឹណិនត"); add("consonants","ខនសឹណិនតស");
+        add("grammar","ហ្គ្រែមើរ"); add("preferred","ប្រីហ្វើរដ");
+        add("engine","អែនជិន"); add("voices","វយស៊ីស"); add("rate","រេត");
+        add("pitch","ភិច"); add("speed","ស្ពីដ"); add("installed","អ៊ីនស្តលដ");
+        add("updated","អាប់ដេធីដ"); add("compatible","ខឹមផែធីបុល");
+        add("compatibility","ខឹមផែធីប៊ីលីធី"); add("latest","ឡេធីស្ត");
+        add("device","ឌីវ៉ាយស"); add("program","ប្រូហ្គ្រែម");
+        add("problem","ប្រប្លឹម"); add("problems","ប្រប្លឹមស");
+        add("issue","អ៊ីស្យូ"); add("error","អេរើរ"); add("warning","វ៉រនីង");
+        add("information","អ៊ីនហ្វរមេសិន"); add("continue","ខឹនធីនយូ");
+        add("cancel","ខែនសល"); add("confirm","ខឹនហ្វើម");
+        add("finish","ហ្វីនីស"); add("finished","ហ្វីនីស្ត");
+        add("ready","រេឌី"); add("working","វើគីង"); add("testing","ថេស្ទីង");
+        add("repeat","រីភីត"); add("repeatable","រីភីធឹបុល");
+        add("everyone","អេវរីវ៉ាន់"); add("nothing","ណាថីង");
+        add("probably","ប្របឹប្លី"); add("exactly","អិហ្សែកលី");
+        add("actually","អែចឈួលី"); add("especially","អិស្ពេសលី");
+        add("better","បេធើរ"); add("best","បេស្ត");
+        add("goodbye","ហ្គុដបាយ"); add("goodnight","ហ្គុដណៃត");
+        add("you're","យ័រ"); add("we're","វៀរ"); add("they're","ដែរ");
+        add("that's","ដែតស"); add("there's","ដែរ ស"); add("here's","ហៀរ ស");
+        add("isn't","អ៊ីសិនត"); add("aren't","អារិនត"); add("doesn't","ដាស់សិនត");
+        add("didn't","ឌីឌិនត"); add("can't","ខែនត"); add("don't","ដោនត");
+        add("won't","វោនត"); add("i've","អាយវ"); add("i'll","អាយល");
+        add("i'd","អាយដ"); add("i'm","អាយ អែម");
+        add("thank you","ថែងឃ្យូ"); add("how are you","ហៅ អារ យូ");
         add("what is your name","វ៉ាត់ អ៊ីស យ័រ ណេម");
-        add("i am","អាយ អែម");
-        add("i'm","អាយ អែម");
-        add("you're","យ័រ");
-        add("we're","វៀរ");
-        add("they're","ដែរ");
-        add("that's","ដែតស");
-        add("there's","ដែរ ស");
-        add("here's","ហៀរ ស");
-        add("isn't","អ៊ីសិនត");
-        add("aren't","អារិនត");
-        add("doesn't","ដាស់សិនត");
-        add("didn't","ឌីឌិនត");
-        add("can't","ខែនត");
-        add("couldn't","ខុដិនត");
-        add("wouldn't","វុដិនត");
-        add("shouldn't","ស៊ុដិនត");
-        add("don't","ដោនត");
-        add("won't","វោនត");
-        add("haven't","ហែវិនត");
-        add("hasn't","ហែសិនត");
-        add("wasn't","វ៉ាស់ិនត");
-        add("weren't","វើរនត");
-        add("we'll","វីល");
-        add("they'll","ដេល");
-        add("you'll","យូល");
-        add("yourself","យ័រសែលហ្វ");
-        add("themselves","ដឹមសែលវស");
-        add("microsoft","ម៉ៃក្រូសូហ្វត");
-        add("screenshot","ស្គ្រីនសត");
-        add("software","សូហ្វវែរ");
-        add("hardware","ហាដវែរ");
-        add("keyboard","ឃីបត");
-        add("display","ឌីសផ្លេ");
-        add("model","ម៉ដល");
-        add("battery","បែធើរី");
-        add("network","ណេតវើក");
-        add("internet","អ៊ីនធើរណេត");
-        add("website","វេបសាយត");
-        add("email","អ៊ីមែល");
-        add("google","ហ្គូហ្គល");
-        add("samsung","សែមសាំង");
-        add("galaxy","ហ្គែឡាក់ស៊ី");
-        add("android","អែនដ្រយដ");
-        add("talkback","ថកបែក");
-        add("cpu","ស៊ី ភី យូ");
-        add("usb","យូ អេស ប៊ី");
-        add("gps","ជី ភី អេស");
-        add("api","អេ ភី អាយ");
-        add("www","ដាប់បលយូ ដាប់បលយូ ដាប់បលយូ");
     }
 
     private EnglishUsPronunciation() {}
@@ -419,14 +184,17 @@ final class EnglishUsPronunciation {
         WORDS.put(word, sound);
     }
 
-    /**
-     * Preserve Latin text verbatim. KHM R8 is a Khmer acoustic model, so
-     * converting English spelling into Khmer script produces mixed-language
-     * corruption rather than genuine English speech. A separate English TTS
-     * engine must handle these Latin spans; this method must not falsify them.
-     */
+    /** Convert only Latin words; preserve Khmer characters, digits and punctuation. */
     static String prepare(String input) {
-        return input;
+        if (input == null || input.isEmpty()) return input;
+        Matcher matcher = LATIN_WORD.matcher(input);
+        StringBuffer output = new StringBuffer(input.length() + 32);
+        while (matcher.find()) {
+            String converted = pronounce(matcher.group());
+            matcher.appendReplacement(output, Matcher.quoteReplacement(converted));
+        }
+        matcher.appendTail(output);
+        return output.toString();
     }
 
     private static String pronounce(String original) {
@@ -438,8 +206,6 @@ final class EnglishUsPronunciation {
         String known = WORDS.get(normalized);
         if (known != null) return known;
 
-        // Only explicit all-capital abbreviations are letter-named. Ordinary
-        // unknown words are sent through the pronunciation rules below.
         if (ALL_CAPS.matcher(original).matches() && INITIALISMS.contains(original)) {
             return spellAbbreviation(original);
         }
@@ -450,10 +216,7 @@ final class EnglishUsPronunciation {
         String inflected = inflectedWord(normalized);
         if (inflected != null) return inflected;
 
-        // Never invent a pronunciation from English spelling. English spelling is highly irregular;
-        // the former grapheme fallback changed many unknown words into unrelated Khmer syllables.
-        // Preserve unknown words until a pronunciation verified against a lexicon is available.
-        return original;
+        return graphemeToKhmerSound(normalized);
     }
 
     private static String contraction(String word) {
@@ -514,11 +277,7 @@ final class EnglishUsPronunciation {
         return out.toString();
     }
 
-    /**
-     * Lightweight grapheme-to-sound fallback. It consumes common English
-     * letter groups as sounds (not letter names), then maps the sound sequence
-     * to Khmer-readable syllabic text. Irregular words belong in WORDS.
-     */
+    /** A simple, explicitly approximate fallback for words not in the lexicon. */
     private static String graphemeToKhmerSound(String word) {
         StringBuilder out = new StringBuilder();
         int i = 0;
@@ -526,7 +285,6 @@ final class EnglishUsPronunciation {
             String rest = word.substring(i);
             String sound = null;
             int consumed = 1;
-
             if (rest.startsWith("tion")) { sound = "សិន"; consumed = 4; }
             else if (rest.startsWith("sion")) { sound = "ហ្សិន"; consumed = 4; }
             else if (rest.startsWith("tch")) { sound = "ឆ"; consumed = 3; }
@@ -585,11 +343,9 @@ final class EnglishUsPronunciation {
                     case 'x': sound = "កស"; break;
                     case 'y': sound = "យ"; break;
                     case 'z': sound = "ហ្ស"; break;
-                    case '\'': i++; continue;
                     default: sound = ""; break;
                 }
             }
-
             if (sound != null && !sound.isEmpty()) out.append(sound);
             i += consumed;
         }
