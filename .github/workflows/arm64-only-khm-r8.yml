@@ -10,7 +10,6 @@ on:
       - "tools/probe_flint_model_encodings.py"
       - "tools/tests/test_probe_flint_model_encodings.py"
       - "docs/**"
-      - "incoming/KHM-R8-ARM64-Native-Candidate.zip"
       - "incoming/khm-r8.zip"
       - "incoming/khmer-voice-6.5.apk"
       - "build.gradle"
@@ -31,76 +30,6 @@ jobs:
     steps:
       - name: Checkout isolated ARM64 test branch
         uses: actions/checkout@v4
-
-      - name: Validate ARM64 native candidate
-        shell: bash
-        run: |
-          set -euo pipefail
-          ZIP="incoming/KHM-R8-ARM64-Native-Candidate.zip"
-          test -s "$ZIP"
-          mkdir -p /tmp/arm64-candidate
-          unzip -q "$ZIP" -d /tmp/arm64-candidate
-          CANDIDATE="$(find /tmp/arm64-candidate -type f \( -path '*/lib/arm64-v8a/libtts_android.so' -o -name 'libgoogle_speech_sbg_tts_jni.so' \) -print -quit)"
-          if [ -z "$CANDIDATE" ]; then
-            echo "No ARM64 native candidate found."
-            exit 1
-          fi
-          file "$CANDIDATE"
-          readelf -h "$CANDIDATE" | grep -E 'Class:.*ELF64'
-          readelf -h "$CANDIDATE" | grep -E 'Machine:.*AArch64'
-          echo "=== JNI symbol table (diagnostic; not proof of runtime compatibility) ==="
-          readelf -Ws "$CANDIDATE" | grep -E "jniConstruct|jniDelete|jniInit|jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered" || true
-          echo "=== Dynamic JNI exports ==="
-          readelf --dyn-syms -W "$CANDIDATE" | grep -E "jniConstruct|jniDelete|jniInit|jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered|JNI_OnLoad" || true
-          echo "=== ELF dependencies ==="
-          readelf -d "$CANDIDATE" | grep -E "NEEDED|SONAME" || true
-          echo "=== ELF build identity ==="
-          readelf -n "$CANDIDATE" | grep -A2 "Build ID" || true
-          for symbol in jniConstruct jniDelete jniInit jniSyncSetupBuffered jniSyncReadBuffered jniSyncFinalizeBuffered; do
-            readelf -Ws "$CANDIDATE" | grep -F "$symbol" >/dev/null || {
-              echo "Missing JNI symbol: $symbol"
-              exit 1
-            }
-          done
-          echo "Legacy candidate inspected only; it is not copied into the clean-room ARM64 APK."
-          sha256sum "$CANDIDATE"
-
-      - name: Inspect ARM64 candidate for KHM R8 FAR/FST reader support
-        shell: bash
-        run: |
-          set -euo pipefail
-          LIB="$(find /tmp/arm64-candidate -type f -name 'libtts_android.so' -print -quit)"
-          test -n "$LIB" && test -s "$LIB"
-          mkdir -p diagnostics
-          REPORT=diagnostics/arm64-candidate-fst-support.txt
-          {
-            echo "ARM64 candidate static compatibility inspection"
-            echo "Library: $LIB"
-            file "$LIB"
-            readelf -h "$LIB" | grep -E 'Class:|Machine:'
-            echo
-            echo "=== Candidate shared libraries in supplied ZIP ==="
-            find /tmp/arm64-candidate -type f -name '*.so' -print | sort
-            echo
-            echo "=== Candidate dependency list ==="
-            readelf -d "$LIB" | grep -E 'NEEDED|SONAME' || true
-            echo
-            echo "=== FST registration / custom-type string evidence ==="
-            for token in \
-              compact_low_order_1124_shrunk_array \
-              compact_low_order_label_densifying_2124_monotone_shrunk_store \
-              compact_low_order_label_densifying_1124_monotone_array_ilabel_lookahead \
-              GenericRegister FstRegister fst.so; do
-              if strings -a "$LIB" | grep -F -m 1 "$token"; then
-                echo "FOUND: $token"
-              else
-                echo "NOT FOUND: $token"
-              fi
-            done
-            echo
-            echo "NOTE: String presence/absence is static evidence only; it does not prove that the library can load or decode the R8 FAR archives."
-          } | tee "$REPORT"
-          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Inspect the original KHM R8 FLINT voice without modifying it
         shell: bash
@@ -164,18 +93,6 @@ jobs:
           fi
           cat diagnostics/far-inspection-outcome.txt >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Stage verified ARM64 PATTS candidate for KHM R8 compatibility test
-        shell: bash
-        run: |
-          set -euo pipefail
-          LIB="/tmp/arm64-candidate/lib/arm64-v8a/libtts_android.so"
-          test -s "$LIB"
-          mkdir -p app/src/main/jniLibs/arm64-v8a
-          cp "$LIB" app/src/main/jniLibs/arm64-v8a/libtts_android.so
-          echo "Staged ARM64-only PATTS candidate for the KHM R8 pipeline probe."
-          readelf --dyn-syms -W "$LIB" | grep -E 'Java_com_google_speech_tts_engine_AbstractTtsController_jni(Construct|Delete|Init|SyncSetupBuffered|SyncReadBuffered|SyncFinalizeBuffered)'
-          sha256sum "$LIB"
-
       - name: Set up Java and Android SDK
         uses: actions/setup-java@v4
         with:
@@ -229,7 +146,10 @@ jobs:
           set -euo pipefail
           APK="Khmer-Voice-R8-ARM64-only-test.apk"
           test -s "$APK"
-          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libtts_android.so'
+          if unzip -l "$APK" | grep -Eq 'lib/[^ ]*/libtts_android\.so'; then
+            echo "FAIL: excluded 38 MB PATTS candidate unexpectedly present."
+            exit 1
+          fi
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
           if unzip -l "$APK" | grep -Eq 'lib/arm64-v8a/libtts_android_neon\\.so'; then
             echo "FAIL: ARM32 NEON library unexpectedly included."
@@ -240,7 +160,7 @@ jobs:
             exit 1
           fi
           apkanalyzer manifest application-id "$APK" | grep -Fx 'com.kula.khmervoicer8'
-          echo "PASS: APK contains ARM64 PATTS candidate + KHM R8 diagnostic runtime only; no ARM32 libraries."
+          echo "PASS: APK contains KHM R8 diagnostic runtime only; PATTS candidate excluded and no ARM32 libraries."
 
       - name: Upload ARM64-only test APK
         uses: actions/upload-artifact@v4
