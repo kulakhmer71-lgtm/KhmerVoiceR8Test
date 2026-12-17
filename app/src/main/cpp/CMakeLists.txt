@@ -19,10 +19,9 @@ FetchContent_MakeAvailable(openfst)
 
 add_library(khmer_tts_runtime SHARED
     khmer_tts_runtime.cpp
+    khm_r8_hmm_model_reader.cpp
 )
 
-# OpenFst's CMake targets export their own include paths; these source roots
-# cover the public headers used by the FAR reader across upstream layouts.
 target_include_directories(khmer_tts_runtime SYSTEM PRIVATE
     "${openfst_SOURCE_DIR}"
     "${openfst_SOURCE_DIR}/openfst"
@@ -35,12 +34,6 @@ target_compile_options(khmer_tts_runtime PRIVATE
     -Werror
 )
 
-# These are real CMake targets from the pinned upstream source, not -l flags.
-# IMPORTANT: fst-types.cc contains self-registering FST factories (including
-# VectorFst<StdArc>) used when FarReader loads embedded FAR entries. When fst is
-# a static library, the linker may otherwise discard that object because no
-# ordinary symbol reference pulls it in. Force-load the core FST archive so
-# the registration constructors are retained in the Android shared library.
 target_link_libraries(khmer_tts_runtime PRIVATE
     fstfar
     "-Wl,--whole-archive"
