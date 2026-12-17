@@ -50,7 +50,8 @@ android {
             } else if (arm64OnlyBuild) {
                 abiFilters 'arm64-v8a'
             } else {
-                abiFilters 'arm64-v8a', 'armeabi-v7a'
+                // KHM R8 target device is ARM64-only; never produce a mixed-ABI APK by default.
+                abiFilters 'arm64-v8a'
             }
         }
 
