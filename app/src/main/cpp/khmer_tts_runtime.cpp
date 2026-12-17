@@ -1,3 +1,4 @@
+#include "khm_r8_hmm_model_reader.h"
 #include <jni.h>
 
 #include <array>
@@ -113,77 +114,28 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
 
 
 bool ParseFlintVoiceHeader(const std::string& path, std::string* summary) {
-    std::ifstream input(path, std::ios::binary);
-    if (!input) {
-        *summary = "Cannot open FLINT-HMM voice file.";
+    khm_r8::FlintHmmModel model;
+    std::string error;
+    if (!khm_r8::ReadFlintHmmContainer(path, &model, &error)) {
+        *summary = "FLINT-HMM container parse failed: " + error;
         return false;
     }
-    const std::string bytes((std::istreambuf_iterator<char>(input)),
-                            std::istreambuf_iterator<char>());
-    const std::string signature = "PHONETIC-ARTS3";
-    if (bytes.compare(0, signature.size(), signature) != 0) {
-        *summary = "Invalid PHONETIC-ARTS3 signature.";
-        return false;
-    }
-    const size_t dsp_end = bytes.find("</DSP>");
-    if (dsp_end == std::string::npos) {
-        *summary = "FLINT-HMM DSP header terminator is missing.";
-        return false;
-    }
-    size_t payload_offset = dsp_end + 6;
-    if (bytes.compare(payload_offset, 2, "\r\n") == 0) payload_offset += 2;
-    else if (bytes.compare(payload_offset, 1, "\n") == 0) ++payload_offset;
-    const std::string header = bytes.substr(0, payload_offset);
-    if (header.find("<FLINT-HMM-VOICE>") == std::string::npos) {
-        *summary = "FLINT-HMM voice marker is missing.";
-        return false;
-    }
-
-    auto read_number = [&header](const std::string& tag, double* value) -> bool {
-        const std::string open = "<" + tag + ">";
-        const std::string close = "</" + tag + ">";
-        const size_t begin = header.find(open);
-        if (begin == std::string::npos) return false;
-        const size_t value_begin = begin + open.size();
-        const size_t end = header.find(close, value_begin);
-        if (end == std::string::npos) return false;
-        const std::string field = header.substr(value_begin, end - value_begin);
-        char* tail = nullptr;
-        const double parsed = std::strtod(field.c_str(), &tail);
-        if (tail == field.c_str()) return false;
-        while (*tail == ' ' || *tail == '\t' || *tail == '\r' || *tail == '\n') ++tail;
-        if (*tail != '\0') return false;
-        *value = parsed;
-        return true;
-    };
-
-    double compression = 0, voice_type = 0, sample_rate = 0;
-    double frame_period = 0, warping = 0;
-    if (!read_number("COMPRESSION", &compression)
-            || !read_number("VOICE-TYPE", &voice_type)
-            || !read_number("SAMPLE-RATE", &sample_rate)
-            || !read_number("FRAME-PERIOD", &frame_period)
-            || !read_number("FREQ-WARPING", &warping)) {
-        *summary = "One or more required FLINT-HMM header fields are malformed.";
-        return false;
-    }
-    const size_t payload_bytes = bytes.size() - payload_offset;
-    if (compression != 2 || voice_type != 5 || sample_rate != 22050
-            || frame_period != 109 || warping < 0.459 || warping > 0.461
-            || payload_bytes == 0) {
+    if (model.compression != 2 || model.sample_rate_hz != 22050
+            || model.frame_period != 109 || model.opaque_model_payload.empty()) {
         std::ostringstream detail;
-        detail << "Unexpected FLINT-HMM header: compression=" << compression
-               << ", voice_type=" << voice_type << ", sample_rate=" << sample_rate
-               << ", frame_period=" << frame_period << ", warping=" << warping
-               << ", payload_bytes=" << payload_bytes;
+        detail << "Unexpected FLINT-HMM model metadata: compression="
+               << model.compression << ", sample_rate=" << model.sample_rate_hz
+               << ", frame_period=" << model.frame_period
+               << ", model_payload_bytes=" << model.opaque_model_payload.size();
         *summary = detail.str();
         return false;
     }
     std::ostringstream detail;
-    detail << "FLINT-HMM header parsed; sample_rate=" << sample_rate
-           << " Hz, frame_period=" << frame_period
-           << ", payload_bytes=" << payload_bytes
-           << " (payload encoding remains opaque).";
+    detail << "FLINT-HMM envelope parsed; compression=" << model.compression
+           << ", sample_rate=" << model.sample_rate_hz << " Hz, frame_period="
+           << model.frame_period << ", opaque_model_payload_bytes="
+           << model.opaque_model_payload.size()
+           << ". Payload encoding remains undecoded.";
     *summary = detail.str();
     return true;
 }
