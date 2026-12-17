@@ -71,16 +71,23 @@ bool ReadFlintHmmContainer(const std::string& path,FlintHmmModel* model,std::str
  size_t dsp=b.find("</DSP>"); if(dsp==std::string::npos){*error="Missing DSP header terminator";return false;}
  size_t hend=dsp+6; if(b.compare(hend,2,"\r\n")==0)hend+=2;else if(b.compare(hend,1,"\n")==0)++hend;
  std::string h=b.substr(0,hend),v; uint32_t checksum=0; int type=0,gamma=0; double warp=0;
- if(h.find("<FLINT-HMM-VOICE>")==std::string::npos||
- !Tag(h,"COMPRESSION",&v)||!Int(v,&model->compression)||
- !Tag(h,"CHECKSUM",&v)||!UInt32(v,&checksum)||
- !Tag(h,"VOICE-TYPE",&v)||!Int(v,&type)||
- !Tag(h,"SAMPLE-RATE",&v)||!Int(v,&model->sample_rate_hz)||
- !Tag(h,"FRAME-PERIOD",&v)||!Int(v,&model->frame_period)||
- !Tag(h,"FREQ-WARPING",&v)||!Real(v,&warp)||
- !Tag(h,"MGC-GAMMA-STAGE",&v)||!Int(v,&gamma)) {
-  *error="Incomplete or malformed FLINT-HMM header";return false;
+ if(h.find("<FLINT-HMM-VOICE>")==std::string::npos) {
+  *error="Missing FLINT-HMM-VOICE marker in text header";return false;
  }
+ if(!Tag(h,"COMPRESSION",&v)) {*error="Missing COMPRESSION field in FLINT-HMM header";return false;}
+ if(!Int(v,&model->compression)) {*error="Invalid COMPRESSION value in FLINT-HMM header";return false;}
+ if(!Tag(h,"CHECKSUM",&v)) {*error="Missing CHECKSUM field in FLINT-HMM header";return false;}
+ if(!UInt32(v,&checksum)) {*error="Invalid CHECKSUM value in FLINT-HMM header";return false;}
+ if(!Tag(h,"VOICE-TYPE",&v)) {*error="Missing VOICE-TYPE field in FLINT-HMM header";return false;}
+ if(!Int(v,&type)) {*error="Invalid VOICE-TYPE value in FLINT-HMM header";return false;}
+ if(!Tag(h,"SAMPLE-RATE",&v)) {*error="Missing SAMPLE-RATE field in FLINT-HMM header";return false;}
+ if(!Int(v,&model->sample_rate_hz)) {*error="Invalid SAMPLE-RATE value in FLINT-HMM header";return false;}
+ if(!Tag(h,"FRAME-PERIOD",&v)) {*error="Missing FRAME-PERIOD field in FLINT-HMM header";return false;}
+ if(!Int(v,&model->frame_period)) {*error="Invalid FRAME-PERIOD value in FLINT-HMM header";return false;}
+ if(!Tag(h,"FREQ-WARPING",&v)) {*error="Missing FREQ-WARPING field in FLINT-HMM header";return false;}
+ if(!Real(v,&warp)) {*error="Invalid FREQ-WARPING value in FLINT-HMM header";return false;}
+ if(!Tag(h,"MGC-GAMMA-STAGE",&v)) {*error="Missing MGC-GAMMA-STAGE field in FLINT-HMM header";return false;}
+ if(!Int(v,&gamma)) {*error="Invalid MGC-GAMMA-STAGE value in FLINT-HMM header";return false;}
  if(model->compression!=2||model->sample_rate_hz!=22050||model->frame_period!=109||
  type<=0||warp<=0||gamma<0){*error="Unexpected KHM R8 header values";return false;}
  size_t mo=b.find("<MODELS>",hend); if(mo==std::string::npos){*error="Missing MODELS section";return false;}
