@@ -36,7 +36,17 @@ target_compile_options(khmer_tts_runtime PRIVATE
 )
 
 # These are real CMake targets from the pinned upstream source, not -l flags.
-target_link_libraries(khmer_tts_runtime PRIVATE fstfar fst)
+# IMPORTANT: fst-types.cc contains self-registering FST factories (including
+# VectorFst<StdArc>) used when FarReader loads embedded FAR entries. When fst is
+# a static library, the linker may otherwise discard that object because no
+# ordinary symbol reference pulls it in. Force-load the core FST archive so
+# the registration constructors are retained in the Android shared library.
+target_link_libraries(khmer_tts_runtime PRIVATE
+    fstfar
+    "-Wl,--whole-archive"
+    fst
+    "-Wl,--no-whole-archive"
+)
 
 find_library(android-log log)
 if(android-log)
