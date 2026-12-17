@@ -139,3 +139,41 @@ This narrows the next task: identify the Compression=2 codec and model
 serialization from a documented compatible implementation or a verified
 cross-language reference decoder. Do not treat the leading bytes as a
 record count, quantization scheme, or HMM layout without corroboration.
+
+
+## Older public FLINT JNI engine compatibility check (2026-12-17)
+
+A public legacy Android GApps repository contains
+`device/google/gapps/lib/libflint_engine_jni_api.so` at:
+https://github.com/MiCode/miui_recovery/blob/08058536d0f900be91f1e7664d544c7ce264ce0e/device/google/gapps/lib/libflint_engine_jni_api.so
+
+Read-only ELF inspection of that binary found:
+
+- ELF32, little-endian, ARM machine (EABI32), approximately 1.10 MB.
+- JNI entry points and API strings for project resources, text analysis,
+  lexicon access, HMM synthesis, buffered waveform generation, and sample-rate
+  retrieval.
+- Engine diagnostics include `Embedded HMM synthesizer initialized.`,
+  `Failed to load HMM voice`, and `Trying to load voice of wrong compression
+  type.`
+- Most importantly, the binary contains the explicit limitation:
+  `Only 16-bit compressed voices are supported in embedded mode`.
+
+KHM R8 selects `embedded_hmm`, while its supplied acoustic resource is named
+`...bin_8bit.voice`. Therefore this legacy engine is not accepted as a
+compatible R8 backend: its documented-in-binary embedded-mode limitation
+conflicts with the R8 resource's 8-bit designation, and its ELF32 ARM ABI
+cannot be linked into the ARM64-only APK.
+
+The Java API surface is still useful for understanding the legacy FLINT
+architecture (`ProjectFileApi`, `FileResourceApi`, `TextAnalysisApi`,
+`LexiconApi`, and `HmmSynthesizerApi`), but we must not copy this binary into
+the ARM64 project or claim it can synthesize R8.
+
+### Consequence for the implementation plan
+
+This closes one tempting but incompatible shortcut. Continue searching for a
+64-bit runtime whose embedded-HMM codec supports the exact R8 8-bit voice
+container, or for a documented decoder for the R8 Compression=2 format.
+Preserve the 38 MB candidate exclusion and keep synthesis readiness false
+until a compatible runtime generates and validates Khmer PCM.
