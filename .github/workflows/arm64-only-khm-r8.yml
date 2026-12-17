@@ -57,11 +57,8 @@ jobs:
               exit 1
             }
           done
-          DEST="app/src/main/jniLibs/arm64-v8a"
-          mkdir -p "$DEST"
-          install -m 0644 "$CANDIDATE" "$DEST/libtts_android.so"
-          readelf -h "$DEST/libtts_android.so" | grep -E 'Machine:.*AArch64'
-          sha256sum "$DEST/libtts_android.so"
+          echo "Legacy candidate inspected only; it is not copied into the clean-room ARM64 APK."
+          sha256sum "$CANDIDATE"
 
       - name: Inspect ARM64 candidate for KHM R8 FAR/FST reader support
         shell: bash
@@ -205,7 +202,10 @@ jobs:
           set -euo pipefail
           APK="Khmer-Voice-R8-ARM64-only-test.apk"
           test -s "$APK"
-          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libtts_android.so'
+          if unzip -l "$APK" | grep -Eq 'lib/arm64-v8a/libtts_android(_neon)?\\.so'; then
+            echo "FAIL: legacy Google engine unexpectedly included in clean-room APK."
+            exit 1
+          fi
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
           if unzip -l "$APK" | grep -q 'lib/armeabi-v7a/'; then
             echo "FAIL: ARM32 library unexpectedly included in ARM64-only APK."
