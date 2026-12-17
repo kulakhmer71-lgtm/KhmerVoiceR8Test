@@ -98,6 +98,9 @@ jobs:
           VERBALIZE="$(find_far verbalize_android.far)"
           echo "Inspecting FAR archives:"
           printf '%s\\n' "$REWRITE" "$TOKENIZE" "$VERBALIZE"
+          echo "=== Read-only FAR/FST header inventory from original ZIP ==="
+          python3 tools/inspect_khm_fst_resources.py incoming/khm-r8.zip
+          echo "=== OpenFst entry decoding (must pass before any synthesis claim) ==="
           /tmp/khm-r8-far-build/khm_r8_far_inspector \
             "$REWRITE" \
             "$TOKENIZE" \
