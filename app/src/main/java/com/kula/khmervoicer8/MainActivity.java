@@ -332,14 +332,16 @@ public class MainActivity extends Activity {
             try {
                 created = new TextToSpeech(getApplicationContext(), result -> initHandler.post(() -> {
                     if (generation != selfTestGeneration) return;
-                    if (!initCompleted.compareAndSet(false, true)) return;
+                    if (initCompleted.get()) return;
                     TextToSpeech engine = selfTestTts;
                     if (engine == null) {
+                        initCompleted.set(true);
                         show(tx("កំហុស៖ Android បានហៅ Callback ប៉ុន្តែ TTS client មិនទាន់មាន។",
                                 "Diagnostic: Android delivered the TTS callback before the client reference was available."));
                         return;
                     }
                     if (result != TextToSpeech.SUCCESS) {
+                        initCompleted.set(true);
                         show(tx("ចាប់ផ្ដើមម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
                                 "Could not initialize the TTS engine. Code: ") + result);
                         return;
@@ -370,6 +372,7 @@ public class MainActivity extends Activity {
                     if (languageResult == TextToSpeech.LANG_NOT_SUPPORTED
                             || languageResult == TextToSpeech.LANG_MISSING_DATA
                             || languageResult == TextToSpeech.ERROR) {
+                        initCompleted.set(true);
                         show(tx("ម៉ាស៊ីន TTS មិនទាន់រាយការណ៍ថាគាំទ្រ km-KH ទេ។ កូដ៖ ",
                                 "The TTS engine does not report km-KH as supported. Code: ")
                                 + languageResult);
@@ -393,9 +396,11 @@ public class MainActivity extends Activity {
                     int speakResult = engine.speak(sample, TextToSpeech.QUEUE_FLUSH,
                             (Bundle) null, "khmer_sample_voice_test");
                     if (speakResult != TextToSpeech.SUCCESS) {
+                        initCompleted.set(true);
                         show(tx("ផ្ញើប្រយោគសាកល្បងទៅម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
                                 "Could not send the sample sentence to TTS. Code: ") + speakResult);
                     }
+                    initCompleted.set(true);
                 }), getPackageName());
             } catch (Throwable error) {
                 if (generation == selfTestGeneration
