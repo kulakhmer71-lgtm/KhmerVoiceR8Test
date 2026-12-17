@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/khm-r8-original
+          mkdir -p diagnostics /tmp/khm-r8-original
           unzip -q incoming/khm-r8.zip -d /tmp/khm-r8-original
           mapfile -t VOICES < <(find /tmp/khm-r8-original -type f -name '*.voice')
           test "${#VOICES[@]}" -eq 1
