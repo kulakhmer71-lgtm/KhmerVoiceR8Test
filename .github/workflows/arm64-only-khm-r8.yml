@@ -12,6 +12,7 @@ on:
       - "docs/**"
       - "incoming/KHM-R8-ARM64-Native-Candidate.zip"
       - "incoming/khm-r8.zip"
+      - "incoming/khmer-voice-6.5.apk"
       - "build.gradle"
       - "settings.gradle"
       - ".github/workflows/arm64-only-khm-r8.yml"
@@ -163,6 +164,18 @@ jobs:
           fi
           cat diagnostics/far-inspection-outcome.txt >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Stage verified ARM64 PATTS candidate for KHM R8 compatibility test
+        shell: bash
+        run: |
+          set -euo pipefail
+          LIB="/tmp/arm64-candidate/lib/arm64-v8a/libtts_android.so"
+          test -s "$LIB"
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp "$LIB" app/src/main/jniLibs/arm64-v8a/libtts_android.so
+          echo "Staged ARM64-only PATTS candidate for the KHM R8 pipeline probe."
+          readelf --dyn-syms -W "$LIB" | grep -E 'Java_com_google_speech_tts_engine_AbstractTtsController_jni(Construct|Delete|Init|SyncSetupBuffered|SyncReadBuffered|SyncFinalizeBuffered)'
+          sha256sum "$LIB"
+
       - name: Set up Java and Android SDK
         uses: actions/setup-java@v4
         with:
@@ -196,7 +209,13 @@ jobs:
           grep -q 'jniSyncSetupBuffered' /tmp/abstract-tts-controller-jni.txt
           grep -q 'jniSyncReadBuffered' /tmp/abstract-tts-controller-jni.txt
           grep -q 'jniSyncFinalizeBuffered' /tmp/abstract-tts-controller-jni.txt
-          echo "NOTE: Java descriptors are recorded for manual ABI comparison; static exports alone do not prove runtime registration or synthesis."
+          echo "=== Required JNI ABI descriptors ==="
+          grep -F '(JLjava/lang/String;Ljava/lang/String;)Z' /tmp/abstract-tts-controller-jni.txt
+          grep -F '(J[B[B)J' /tmp/abstract-tts-controller-jni.txt
+          grep -F '(JJ)[B' /tmp/abstract-tts-controller-jni.txt
+          grep -F '(J)V' /tmp/abstract-tts-controller-jni.txt
+          echo "PASS: Java JNI descriptors match the recovered Khmer Voice 6.5 controller contract."
+          echo "NOTE: Static ABI compatibility does not prove that the candidate runtime can load or synthesize the R8 voice."
 
       - name: Run tests and build ARM64-only APK
         run: |
@@ -210,17 +229,18 @@ jobs:
           set -euo pipefail
           APK="Khmer-Voice-R8-ARM64-only-test.apk"
           test -s "$APK"
-          if unzip -l "$APK" | grep -Eq 'lib/arm64-v8a/libtts_android(_neon)?\\.so'; then
-            echo "FAIL: legacy Google engine unexpectedly included in clean-room APK."
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libtts_android.so'
+          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
+          if unzip -l "$APK" | grep -Eq 'lib/arm64-v8a/libtts_android_neon\\.so'; then
+            echo "FAIL: ARM32 NEON library unexpectedly included."
             exit 1
           fi
-          unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
           if unzip -l "$APK" | grep -q 'lib/armeabi-v7a/'; then
             echo "FAIL: ARM32 library unexpectedly included in ARM64-only APK."
             exit 1
           fi
           apkanalyzer manifest application-id "$APK" | grep -Fx 'com.kula.khmervoicer8'
-          echo "PASS: APK contains ARM64 native engine and KHM runtime only."
+          echo "PASS: APK contains ARM64 PATTS candidate + KHM R8 diagnostic runtime only; no ARM32 libraries."
 
       - name: Upload ARM64-only test APK
         uses: actions/upload-artifact@v4
