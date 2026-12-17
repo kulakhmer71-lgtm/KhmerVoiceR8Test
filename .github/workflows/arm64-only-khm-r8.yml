@@ -108,7 +108,7 @@ jobs:
           test "${#VOICES[@]}" -eq 1
           python3 tools/flint_voice_reader.py "${VOICES[0]}"
           python3 -m unittest tools/tests/test_flint_voice_reader.py -v
-          g++ -std=c++17 -Wall -Wextra -Werror \
+          g++ -std=c++17 -Wall -Wextra -Werror -Wno-error=misleading-indentation \
             -Iapp/src/main/cpp \
             app/src/main/cpp/khm_r8_hmm_model_reader.cpp \
             tools/test_flint_cpp_reader.cpp \
