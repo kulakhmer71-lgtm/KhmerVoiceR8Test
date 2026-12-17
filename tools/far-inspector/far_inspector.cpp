@@ -1,5 +1,6 @@
-#include <fst/extensions/far/far.h>
-#include <fst/fst.h>
+#include <openfst/extensions/far/far.h>
+#include <openfst/lib/arc.h>
+#include <openfst/lib/fst.h>
 
 #include <iostream>
 #include <memory>
