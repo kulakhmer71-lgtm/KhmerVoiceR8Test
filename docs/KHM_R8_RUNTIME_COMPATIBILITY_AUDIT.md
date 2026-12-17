@@ -52,3 +52,60 @@ Likewise, currently found open Android TTS projects using Phonon or Kokoro use t
 ## Current conclusion
 
 The supplied R8 data is intact and its pipeline structure is now mapped at the configuration level. The synthesis runtime is still the blocking dependency. No new APK from this audit should be described as capable of speaking Khmer.
+
+
+## New comparative evidence from public Android system dumps (2026-12-17)
+
+A read-only comparison was made against the public `kongwoojin/ef71_system_dump`
+repository (IM-100S / IM-100K Korean `ko-kr-x-ism` voice resources). This is
+useful because it contains another language package from the same apparent
+Phonetic-Arts / PATTS family.
+
+Observed in the public Korean package:
+
+- Its HMM pipeline also uses `NewUtteranceToPatts2ConverterStream`,
+  `Patts2UtteranceToEventStream`, and
+  `Patts1HybridSynthesizerStream`.
+- Its HMM runtime config selects `embedded_hmm` and
+  `vocaine_mcep_band_ap`, with a 22050 Hz sample rate.
+- Its acoustic voice begins with the same `PHONETIC-ARTS3` container
+  signature and declares compression value 2, sample rate 22050, and frame
+  period 109.
+- Its BLEX lexicon begins with the same
+  `PHONETIC_ARTS lexicon\nFormat 05\n` header.
+- Its project configuration names the same broad resource families:
+  Greco HMM voice, compressed BLEX lexicon, G2P FST, phonology, and PATTS
+  synthesis pipeline.
+
+Public reference files:
+- https://github.com/kongwoojin/ef71_system_dump/blob/57c453f6d58e169066b42a11d1fd3437d66d3e50/IM-100S/tts/google/ko-kr-x-ism/hmm/pipeline
+- https://github.com/kongwoojin/ef71_system_dump/blob/57c453f6d58e169066b42a11d1fd3437d66d3e50/IM-100S/tts/google/ko-kr-x-ism/hmm/project_hq
+- https://github.com/kongwoojin/ef71_system_dump/blob/57c453f6d58e169066b42a11d1fd3437d66d3e50/IM-100S/tts/google/ko-kr-x-ism/hmm/engine_hmm_22050_vocaine-embedded_mcep.cfg
+- https://github.com/kongwoojin/ef71_system_dump/blob/57c453f6d58e169066b42a11d1fd3437d66d3e50/IM-100S/tts/google/ko-kr-x-ism/hmm/greco_hmm_voice_ko_kr_ism_android_22050_phoneme_mcep_swop_ap_msd_bin_8bit.voice
+- https://github.com/kongwoojin/ef71_system_dump/blob/57c453f6d58e169066b42a11d1fd3437d66d3e50/IM-100S/tts/google/ko-kr-x-ism/hmm/compressed_lexicon_ko_kr.blex
+
+### What this comparison changes
+
+It raises confidence that the R8 FLINT voice envelope, BLEX Format 05,
+and PATTS stream family are shared across more than one language package.
+This gives us additional cross-language reference material for controlled
+format comparison and test design.
+
+### What it does not prove
+
+- It does not provide source code or a redistributable PATTS runtime.
+- It does not prove the Korean and Khmer binary payload layouts are identical
+  beyond the observed common headers and declared settings.
+- It does not decode either BLEX payload, custom FST type, or FLINT model.
+- It does not establish an Android-compatible synthesis backend.
+
+### Revised next experiment
+
+Use the public Korean package strictly as a structural comparison fixture:
+compare the complete textual FLINT headers, resource declarations, pipeline
+wiring, and configuration fields against KHM R8. Keep binary payloads
+separate and opaque unless a documented format or a verifiable decoder is
+found. In parallel, continue looking for a legally redistributable PATTS
+runtime/API and exact implementations for the custom FST types. Do not copy
+the Korean voice or its language-specific linguistic resources into the Khmer
+APK.
