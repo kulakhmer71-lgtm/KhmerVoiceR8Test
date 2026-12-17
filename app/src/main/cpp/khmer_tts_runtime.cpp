@@ -9,8 +9,8 @@
 #include <string>
 #include <sys/stat.h>
 
-#include <openfst/extensions/far/far.h>
-#include <openfst/lib/fst.h>
+#include <fst/extensions/far/far.h>
+#include <fst/fst.h>
 
 namespace {
 
@@ -59,14 +59,15 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
     size_t entries = 0;
     std::ostringstream types;
     while (!reader->Done()) {
-        const fst::Fst<fst::StdArc>* embedded = reader->GetFst();
-        if (reader->Error() || embedded == nullptr) {
-            *summary = "FAR entry has no readable standard-arc FST: " + path;
+        if (reader->Error()) {
+            *summary = "FAR reader reported an error while reading: " + path;
             return false;
         }
+        // OpenFst's FarReader::GetFst() returns a const reference, not a pointer.
+        const fst::Fst<fst::StdArc>& embedded = reader->GetFst();
         if (entries < 8) {
             if (entries != 0) types << ", ";
-            types << reader->GetKey() << "=" << embedded->Type();
+            types << reader->GetKey() << "=" << embedded.Type();
         }
         ++entries;
         if (entries > 100000) {
