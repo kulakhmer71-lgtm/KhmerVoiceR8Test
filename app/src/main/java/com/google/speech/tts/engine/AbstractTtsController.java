@@ -1,23 +1,25 @@
 package com.google.speech.tts.engine;
 
+import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * JNI boundary matching the owner class and instance-method ABI used by
- * the supplied Khmer Voice 6.5 ARM32/ARM64 native libraries. Protobuf encoding is kept
- * outside this class until the original message graph is ported.
+ * JNI boundary kept ABI-compatible with the controller recovered from the
+ * supplied Khmer Voice 6.5 APK. In particular, jniInit takes a Java String
+ * containing UTF-8 pipeline text, not a byte[].
  */
 public abstract class AbstractTtsController implements AutoCloseable {
+    public static final String LOG_ORIGIN = "tts";
     public static final int PIPELINE_BUFFER_INITIAL_SIZE = 32768;
     public long controllerRef_;
     public boolean isInitialized_ = false;
 
     private native long jniConstruct();
     private native void jniDelete(long handle);
-    private native boolean jniInit(long handle, byte[] pipeline, String projectDirectory);
+    private native boolean jniInit(long handle, String pipelineText, String projectDirectory);
     private native void jniSyncFinalizeBuffered(long sessionHandle);
     private native byte[] jniSyncReadBuffered(long handle, long sessionHandle);
     private native long jniSyncSetupBuffered(long handle, byte[] synthesisRequest,
@@ -31,7 +33,7 @@ public abstract class AbstractTtsController implements AutoCloseable {
         try (InputStream input = new FileInputStream(pipelineFile)) {
             return init(input, projectDirectory);
         } catch (IOException error) {
-            logError("tts", "Unable to read pipeline file: " + error.getMessage());
+            logError(LOG_ORIGIN, "Unable to read pipeline file: " + error.getMessage());
             return false;
         }
     }
@@ -39,21 +41,26 @@ public abstract class AbstractTtsController implements AutoCloseable {
     public synchronized boolean init(InputStream pipelineInput, String projectDirectory) {
         if (pipelineInput == null || projectDirectory == null) return false;
         if (!loadJni()) {
-            logError("tts", "Failed to load the TTS JNI library for this process ABI");
+            logError(LOG_ORIGIN, "Failed to load the TTS JNI library for this process ABI");
             return false;
         }
         if (controllerRef_ != 0L) delete();
         controllerRef_ = jniConstruct();
         if (controllerRef_ == 0L) {
-            logError("tts", "Native controller construction returned zero");
+            logError(LOG_ORIGIN, "Native controller construction returned zero");
             return false;
         }
         try {
-            isInitialized_ = jniInit(controllerRef_, readBytes(pipelineInput), projectDirectory);
-            if (!isInitialized_) logError("tts", "Native engine rejected pipeline/project");
+            String pipelineText = readFileToString(pipelineInput);
+            isInitialized_ = jniInit(controllerRef_, pipelineText, projectDirectory);
+            if (!isInitialized_) {
+                logError(LOG_ORIGIN, "Native engine rejected pipeline/project");
+                delete();
+            }
             return isInitialized_;
-        } catch (IOException | RuntimeException error) {
-            logError("tts", "Pipeline initialization failed: " + error.getMessage());
+        } catch (IOException | RuntimeException | LinkageError error) {
+            logError(LOG_ORIGIN, "Pipeline initialization failed: " + error.getMessage());
+            delete();
             return false;
         }
     }
@@ -62,11 +69,11 @@ public abstract class AbstractTtsController implements AutoCloseable {
         return isInitialized_;
     }
 
-    /** The two byte arrays must be the original serialized protobuf messages. */
+    /** Serialized protobuf payloads expected by the original JNI session API. */
     public synchronized long initBufferedSession(byte[] synthesisRequest,
-                                                 byte[] engineSpecificRequest) {
+                                                  byte[] engineSpecificRequest) {
         if (!isInitialized_ || controllerRef_ == 0L) {
-            logError("tts", "Buffered synthesis requested before initialization");
+            logError(LOG_ORIGIN, "Buffered synthesis requested before initialization");
             return 0L;
         }
         if (synthesisRequest == null || engineSpecificRequest == null) {
@@ -98,11 +105,11 @@ public abstract class AbstractTtsController implements AutoCloseable {
         delete();
     }
 
-    private static byte[] readBytes(InputStream input) throws IOException {
+    private static String readFileToString(InputStream input) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream(PIPELINE_BUFFER_INITIAL_SIZE);
         byte[] buffer = new byte[2048];
         int count;
         while ((count = input.read(buffer)) > 0) output.write(buffer, 0, count);
-        return output.toByteArray();
+        return new String(output.toByteArray(), "UTF-8");
     }
 }
