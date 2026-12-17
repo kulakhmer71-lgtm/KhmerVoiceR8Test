@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          LIB="$(find /tmp/arm64-candidate -type f \\( -path '*/lib/arm64-v8a/libtts_android.so' -o -name 'libgoogle_speech_sbg_tts_jni.so' \\) -print -quit)"
+          LIB="$(find /tmp/arm64-candidate -type f -name 'libtts_android.so' -print -quit)"
           test -n "$LIB" && test -s "$LIB"
           mkdir -p diagnostics
           REPORT=diagnostics/arm64-candidate-fst-support.txt
