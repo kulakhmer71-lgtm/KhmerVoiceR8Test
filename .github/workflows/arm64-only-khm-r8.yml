@@ -42,6 +42,14 @@ jobs:
           file "$CANDIDATE"
           readelf -h "$CANDIDATE" | grep -E 'Class:.*ELF64'
           readelf -h "$CANDIDATE" | grep -E 'Machine:.*AArch64'
+          echo "=== JNI symbol table (diagnostic; not proof of runtime compatibility) ==="
+          readelf -Ws "$CANDIDATE" | grep -E "jniConstruct|jniDelete|jniInit|jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered" || true
+          echo "=== Dynamic JNI exports ==="
+          readelf --dyn-syms -W "$CANDIDATE" | grep -E "jniConstruct|jniDelete|jniInit|jniSyncSetupBuffered|jniSyncReadBuffered|jniSyncFinalizeBuffered|JNI_OnLoad" || true
+          echo "=== ELF dependencies ==="
+          readelf -d "$CANDIDATE" | grep -E "NEEDED|SONAME" || true
+          echo "=== ELF build identity ==="
+          readelf -n "$CANDIDATE" | grep -A2 "Build ID" || true
           for symbol in jniConstruct jniDelete jniInit jniSyncSetupBuffered jniSyncReadBuffered jniSyncFinalizeBuffered; do
             readelf -Ws "$CANDIDATE" | grep -F "$symbol" >/dev/null || {
               echo "Missing JNI symbol: $symbol"
