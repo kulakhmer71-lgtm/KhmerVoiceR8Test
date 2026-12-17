@@ -334,7 +334,11 @@ public class MainActivity extends Activity {
                     if (generation != selfTestGeneration) return;
                     if (!initCompleted.compareAndSet(false, true)) return;
                     TextToSpeech engine = selfTestTts;
-                    if (engine == null) return;
+                    if (engine == null) {
+                        show(tx("កំហុស៖ Android បានហៅ Callback ប៉ុន្តែ TTS client មិនទាន់មាន។",
+                                "Diagnostic: Android delivered the TTS callback before the client reference was available."));
+                        return;
+                    }
                     if (result != TextToSpeech.SUCCESS) {
                         show(tx("ចាប់ផ្ដើមម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
                                 "Could not initialize the TTS engine. Code: ") + result);
