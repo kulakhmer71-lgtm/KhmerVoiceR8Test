@@ -79,15 +79,29 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S tools/far-inspector -B /tmp/khm-r8-far-build -DCMAKE_BUILD_TYPE=Release
-          cmake --build /tmp/khm-r8-far-build --parallel 2
+          cmake --build /tmp/khm-r8-far-build --target khm_r8_far_inspector --parallel 2
           ROOT=/tmp/khm-r8-original
-          test -s "$ROOT/hmm/rewrite_android.far"
-          test -s "$ROOT/hmm/tokenize_and_classify_android.far"
-          test -s "$ROOT/hmm/verbalize_android.far"
+          find_far() {
+            local name="$1"
+            local path
+            path="$(find "$ROOT" -type f -name "$name" -print -quit)"
+            if [ -z "$path" ] || [ ! -s "$path" ]; then
+              echo "Missing or empty KHM R8 archive: $name"
+              echo "Archive files found:"
+              find "$ROOT" -type f -name '*.far' -print
+              exit 1
+            fi
+            printf '%s' "$path"
+          }
+          REWRITE="$(find_far rewrite_android.far)"
+          TOKENIZE="$(find_far tokenize_and_classify_android.far)"
+          VERBALIZE="$(find_far verbalize_android.far)"
+          echo "Inspecting FAR archives:"
+          printf '%s\\n' "$REWRITE" "$TOKENIZE" "$VERBALIZE"
           /tmp/khm-r8-far-build/khm_r8_far_inspector \
-            "$ROOT/hmm/rewrite_android.far" \
-            "$ROOT/hmm/tokenize_and_classify_android.far" \
-            "$ROOT/hmm/verbalize_android.far"
+            "$REWRITE" \
+            "$TOKENIZE" \
+            "$VERBALIZE"
 
       - name: Set up Java and Android SDK
         uses: actions/setup-java@v4
