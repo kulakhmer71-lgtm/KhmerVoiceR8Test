@@ -6,7 +6,7 @@ on:
     paths:
       - "app/**"
       - "tools/far-inspector/**"
-      - "tools/test_flint_cpp_reader.cpp"
+      - "tools/test_flint_cpp_reader.cpp"\n      - "tools/probe_flint_model_encodings.py"\n      - "tools/tests/test_probe_flint_model_encodings.py"\n      - "docs/KHM_R8_FLINT_DECODING_INVESTIGATION.md"
       - "incoming/KHM-R8-ARM64-Native-Candidate.zip"
       - "incoming/khm-r8.zip"
       - "build.gradle"
@@ -107,7 +107,9 @@ jobs:
           mapfile -t VOICES < <(find /tmp/khm-r8-original -type f -name '*.voice')
           test "${#VOICES[@]}" -eq 1
           python3 tools/flint_voice_reader.py "${VOICES[0]}"
+          python3 tools/probe_flint_model_encodings.py "${VOICES[0]}" --output diagnostics/flint-model-encoding-probe.json | tee /tmp/flint-model-encoding-probe.json
           python3 -m unittest tools/tests/test_flint_voice_reader.py -v
+          python3 -m unittest tools/tests/test_probe_flint_model_encodings.py -v
           g++ -std=c++17 -Wall -Wextra -Werror -Wno-error=misleading-indentation -Iapp/src/main/cpp app/src/main/cpp/khm_r8_hmm_model_reader.cpp tools/test_flint_cpp_reader.cpp -o /tmp/test_flint_cpp_reader
           /tmp/test_flint_cpp_reader "${VOICES[0]}"
 
