@@ -72,6 +72,30 @@ jobs:
           file "$DEST/libtts_android.so"
           sha256sum "$DEST/libtts_android.so"
 
+      - name: Read all KHM R8 FAR archives with the pinned OpenFst host reader
+        shell: bash
+        run: |
+          set -euo pipefail
+          OPENFST_REV="a3ddf5795fc3a94846d764b8a17d5dc3a251e025"
+          git clone https://github.com/google-research/openfst.git /tmp/openfst
+          git -C /tmp/openfst checkout "$OPENFST_REV"
+          cmake -S /tmp/openfst -B /tmp/openfst-build \
+            -DOPENFST_BUILD_TESTS=OFF \
+            -DOPENFST_ENABLE_BIN=ON \
+            -DOPENFST_ENABLE_FAR=ON \
+            -DOPENFST_ENABLE_INSTALL=OFF
+          cmake --build /tmp/openfst-build --target farinfo --parallel 2
+          unzip -q incoming/khm-r8.zip -d /tmp/khm-r8
+          FARINFO="/tmp/openfst-build/openfst/extensions/far/farinfo"
+          test -x "$FARINFO"
+          for archive in \
+            /tmp/khm-r8/km-kh-x-khm_8/hmm/rewrite_android.far \
+            /tmp/khm-r8/km-kh-x-khm_8/hmm/tokenize_and_classify_android.far \
+            /tmp/khm-r8/km-kh-x-khm_8/hmm/verbalize_android.far; do
+            echo "===== FAR diagnostic: $archive ====="
+            "$FARINFO" --list_fsts=true "$archive"
+          done
+
       - name: Set up Java and Android SDK
         uses: actions/setup-java@v4
         with:
