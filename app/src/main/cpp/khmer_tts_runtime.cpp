@@ -63,11 +63,15 @@ bool InspectFarArchive(const std::string& path, std::string* summary) {
             *summary = "FAR reader reported an error while reading: " + path;
             return false;
         }
-        // OpenFst's FarReader::GetFst() returns a const reference, not a pointer.
-        const fst::Fst<fst::StdArc>& embedded = reader->GetFst();
+        // This pinned OpenFst revision returns a pointer from GetFst().
+        const fst::Fst<fst::StdArc>* embedded = reader->GetFst();
+        if (embedded == nullptr) {
+            *summary = "FAR entry has no FST payload: " + path;
+            return false;
+        }
         if (entries < 8) {
             if (entries != 0) types << ", ";
-            types << reader->GetKey() << "=" << embedded.Type();
+            types << reader->GetKey() << "=" << embedded->Type();
         }
         ++entries;
         if (entries > 100000) {
