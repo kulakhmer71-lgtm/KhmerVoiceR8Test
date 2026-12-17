@@ -18,8 +18,8 @@ FetchContent_MakeAvailable(openfst)
 add_executable(khm_r8_far_inspector far_inspector.cpp)
 target_compile_features(khm_r8_far_inspector PRIVATE cxx_std_17)
 target_compile_options(khm_r8_far_inspector PRIVATE -Wall -Wextra -Werror)
+# This OpenFst revision uses the openfst/... header namespace at the repository root.
 target_include_directories(khm_r8_far_inspector SYSTEM PRIVATE
     "${openfst_SOURCE_DIR}"
-    "${openfst_SOURCE_DIR}/openfst"
 )
 target_link_libraries(khm_r8_far_inspector PRIVATE fstfar fst)
