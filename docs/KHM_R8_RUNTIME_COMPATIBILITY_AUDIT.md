@@ -109,3 +109,33 @@ found. In parallel, continue looking for a legally redistributable PATTS
 runtime/API and exact implementations for the custom FST types. Do not copy
 the Korean voice or its language-specific linguistic resources into the Khmer
 APK.
+
+
+## FLINT payload probe details from the ARM64 CI artifact (2026-12-17)
+
+The CI artifact's read-only probe report provides additional bounded structure
+for the Khmer acoustic voice:
+
+- Total voice file: 671,910 bytes.
+- Textual model section starts at byte offset 97,072 and ends at 671,546.
+- Model section length: 574,474 bytes; SHA-256:
+  `1cbd9b23c6845783fa9255dfc7f2b886c1aa81387f6480be81c28a605a48d613`.
+- The pre-model area contains a 208-byte table, a 1,391-byte ASCII label
+  blob, and a 95,122-byte numeric payload region. The probe records offsets
+  and hashes but does not assign unverified semantics to these structures.
+- The declared checksum did not match any tested checksum candidate.
+- No tested zlib, raw-deflate, gzip, bzip2, or xz decoder recognized the model
+  section at the tested boundaries.
+- A follow-up local probe also found no LZ4-frame or Brotli stream beginning
+  at offsets 0 through 4095 of the model section. This is a negative result
+  for those tested standard wrappers only; it does not identify the vendor
+  codec.
+
+The first bytes of the model section are
+`05 00 00 00 01 00 13 05 13 05 ...`; these bytes are preserved as evidence,
+not treated as a known record header.
+
+This narrows the next task: identify the Compression=2 codec and model
+serialization from a documented compatible implementation or a verified
+cross-language reference decoder. Do not treat the leading bytes as a
+record count, quantization scheme, or HMM layout without corroboration.
