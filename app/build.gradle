@@ -9,10 +9,11 @@ def releaseKeyAlias = System.getenv("KEY_ALIAS")
 def releaseKeyPassword = System.getenv("KEY_PASSWORD")
 
 android {
-    // This ARM64 test branch uses only our clean-room runtime; exclude the legacy 6.5 engine.
+    // Package the separately verified ARM64 PATTS candidate under libtts_android.so.
+    // The original Khmer Voice 6.5 ARM32 NEON binary must never enter this ARM64 APK.
     packaging {
         jniLibs {
-            excludes += ['**/libtts_android.so', '**/libtts_android_neon.so']
+            excludes += ['**/libtts_android_neon.so']
         }
     }
 
