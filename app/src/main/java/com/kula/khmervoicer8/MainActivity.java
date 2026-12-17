@@ -5,6 +5,7 @@ import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.IBinder;
 import android.os.Message;
@@ -297,84 +298,115 @@ public class MainActivity extends Activity {
             try { selfTestTts.stop(); selfTestTts.shutdown(); } catch (Exception ignored) {}
             selfTestTts = null;
         }
+        if (ttsInitThread != null) {
+            ttsInitThread.quitSafely();
+            ttsInitThread = null;
+        }
+
         final int generation = ++selfTestGeneration;
-        final boolean[] initCompleted = {false};
+        final java.util.concurrent.atomic.AtomicBoolean initCompleted =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
         show(tx("កំពុងចាប់ផ្ដើមសាកល្បងគំរូសំឡេងខ្មែរ...",
                 "Starting the Khmer sample voice test..."));
-        selfTestTts = new TextToSpeech(this, result -> {
-            if (generation != selfTestGeneration) return;
-            initCompleted[0] = true;
-            TextToSpeech engine = selfTestTts;
-            if (engine == null) return;
-            if (result != TextToSpeech.SUCCESS) {
-                show(tx("ចាប់ផ្ដើមម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
-                        "Could not initialize the TTS engine. Code: ") + result);
-                return;
-            }
-            Voice selected = null;
-            try {
-                java.util.Set<Voice> voices = engine.getVoices();
-                if (voices != null) {
-                    for (Voice voice : voices) {
-                        Locale locale = voice.getLocale();
-                        if (locale != null && "km".equalsIgnoreCase(locale.getLanguage())
-                                && "KH".equalsIgnoreCase(locale.getCountry())) {
-                            selected = voice;
-                            break;
-                        }
-                    }
-                }
-            } catch (Exception ignored) { }
-            int languageResult;
-            if (selected != null) {
-                languageResult = engine.setVoice(selected);
-                if (languageResult != TextToSpeech.SUCCESS) {
-                    languageResult = engine.setLanguage(new Locale("km", "KH"));
-                }
-            } else {
-                languageResult = engine.setLanguage(new Locale("km", "KH"));
-            }
-            if (languageResult == TextToSpeech.LANG_NOT_SUPPORTED
-                    || languageResult == TextToSpeech.LANG_MISSING_DATA
-                    || languageResult == TextToSpeech.ERROR) {
-                show(tx("ម៉ាស៊ីន TTS មិនទាន់រាយការណ៍ថាគាំទ្រ km-KH ទេ។ កូដ៖ ",
-                        "The TTS engine does not report km-KH as supported. Code: ")
-                        + languageResult);
-                return;
-            }
-            engine.setSpeechRate(speechRate);
-            engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override public void onStart(String utteranceId) {
-                    show(tx("កំពុងអានប្រយោគគំរូខ្មែរ...", "Speaking the Khmer sample..."));
-                }
-                @Override public void onDone(String utteranceId) {
-                    show(tx("ការសាកល្បងគំរូសំឡេងបានបញ្ចប់.",
-                            "Khmer sample voice test finished."));
-                }
-                @Override public void onError(String utteranceId) {
-                    show(tx("ការសាកល្បងសំឡេងមានបញ្ហា។ សូមពិនិត្យស្ថានភាពម៉ាស៊ីន។",
-                            "Sample voice test failed. Check engine status."));
-                }
-            });
-            String sample = "សួស្តី! នេះគឺជាការសាកល្បងសំឡេងខ្មែររបស់កម្មវិធី Khmer TTS By Kula។";
-            int speakResult = engine.speak(sample, TextToSpeech.QUEUE_FLUSH,
-                    (Bundle) null, "khmer_sample_voice_test");
-            if (speakResult != TextToSpeech.SUCCESS) {
-                show(tx("ផ្ញើប្រយោគសាកល្បងទៅម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
-                        "Could not send the sample sentence to TTS. Code: ") + speakResult);
-            }
-        }, getPackageName());
-        // Android TTS initialization is asynchronous. Never leave the UI on
-        // the startup message forever when the selected engine does not reply.
+
+        // Arm the watchdog BEFORE constructing TextToSpeech. Construction itself
+        // may block while Android binds to the selected engine, so it must not run
+        // on the UI thread and must not prevent the timeout from being scheduled.
         main.postDelayed(() -> {
-            if (generation == selfTestGeneration && !initCompleted[0]
-                    && selfTestTts != null) {
-                show(tx("អស់ពេលរង់ចាំ Android TTS ចាប់ផ្ដើម (១៥ វិនាទី)។ "
-                                + "សេវា TTS មិនទាន់ឆ្លើយតប។ សូមពិនិត្យ TTS Service និង Logcat។",
-                        "Timed out waiting 15 seconds for Android TTS initialization. "
-                                + "The TTS service did not respond; inspect TTS service startup and Logcat."));
+            if (generation == selfTestGeneration && !initCompleted.get()) {
+                initCompleted.set(true);
+                show(tx("អស់ពេល ១៥ វិនាទី៖ Android មិនអាចបញ្ចប់ការភ្ជាប់ទៅសេវា TTS បានទេ។ "
+                                + "ការចាប់ផ្ដើមត្រូវបានដាក់ឱ្យដំណើរការក្រៅ UI ដើម្បីកុំឱ្យកម្មវិធីជាប់។",
+                        "15-second timeout: Android did not complete the TTS service connection. "
+                                + "Initialization ran off the UI thread so the app remains responsive."));
             }
         }, 15000L);
+
+        HandlerThread initThread = new HandlerThread("khm-r8-tts-client-init");
+        ttsInitThread = initThread;
+        initThread.start();
+        Handler initHandler = new Handler(initThread.getLooper());
+        initHandler.post(() -> {
+            final TextToSpeech created;
+            try {
+                created = new TextToSpeech(getApplicationContext(), result -> {
+                    if (generation != selfTestGeneration) return;
+                    if (!initCompleted.compareAndSet(false, true)) return;
+                    TextToSpeech engine = selfTestTts;
+                    if (engine == null) return;
+                    if (result != TextToSpeech.SUCCESS) {
+                        show(tx("ចាប់ផ្ដើមម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
+                                "Could not initialize the TTS engine. Code: ") + result);
+                        return;
+                    }
+                    Voice selected = null;
+                    try {
+                        java.util.Set<Voice> voices = engine.getVoices();
+                        if (voices != null) {
+                            for (Voice voice : voices) {
+                                Locale locale = voice.getLocale();
+                                if (locale != null && "km".equalsIgnoreCase(locale.getLanguage())
+                                        && "KH".equalsIgnoreCase(locale.getCountry())) {
+                                    selected = voice;
+                                    break;
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) { }
+                    int languageResult;
+                    if (selected != null) {
+                        languageResult = engine.setVoice(selected);
+                        if (languageResult != TextToSpeech.SUCCESS) {
+                            languageResult = engine.setLanguage(new Locale("km", "KH"));
+                        }
+                    } else {
+                        languageResult = engine.setLanguage(new Locale("km", "KH"));
+                    }
+                    if (languageResult == TextToSpeech.LANG_NOT_SUPPORTED
+                            || languageResult == TextToSpeech.LANG_MISSING_DATA
+                            || languageResult == TextToSpeech.ERROR) {
+                        show(tx("ម៉ាស៊ីន TTS មិនទាន់រាយការណ៍ថាគាំទ្រ km-KH ទេ។ កូដ៖ ",
+                                "The TTS engine does not report km-KH as supported. Code: ")
+                                + languageResult);
+                        return;
+                    }
+                    engine.setSpeechRate(speechRate);
+                    engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String utteranceId) {
+                            show(tx("កំពុងអានប្រយោគគំរូខ្មែរ...", "Speaking the Khmer sample..."));
+                        }
+                        @Override public void onDone(String utteranceId) {
+                            show(tx("ការសាកល្បងគំរូសំឡេងបានបញ្ចប់.",
+                                    "Khmer sample voice test finished."));
+                        }
+                        @Override public void onError(String utteranceId) {
+                            show(tx("ការសាកល្បងសំឡេងមានបញ្ហា។ សូមពិនិត្យស្ថានភាពម៉ាស៊ីន។",
+                                    "Sample voice test failed. Check engine status."));
+                        }
+                    });
+                    String sample = "សួស្តី! នេះគឺជាការសាកល្បងសំឡេងខ្មែររបស់កម្មវិធី Khmer TTS By Kula។";
+                    int speakResult = engine.speak(sample, TextToSpeech.QUEUE_FLUSH,
+                            (Bundle) null, "khmer_sample_voice_test");
+                    if (speakResult != TextToSpeech.SUCCESS) {
+                        show(tx("ផ្ញើប្រយោគសាកល្បងទៅម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
+                                "Could not send the sample sentence to TTS. Code: ") + speakResult);
+                    }
+                }, getPackageName());
+            } catch (Throwable error) {
+                if (generation == selfTestGeneration
+                        && initCompleted.compareAndSet(false, true)) {
+                    show(tx("បង្កើត TTS មិនបាន៖ ", "Could not construct TTS client: ")
+                            + error.getClass().getSimpleName() + " - " + error.getMessage());
+                }
+                return;
+            }
+
+            if (generation != selfTestGeneration) {
+                created.shutdown();
+                return;
+            }
+            selfTestTts = created;
+        });
     }
 
     /**
