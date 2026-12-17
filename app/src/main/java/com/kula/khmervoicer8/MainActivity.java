@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private TextView runtimeStatus;
     private TextToSpeech selfTestTts;
+    private int selfTestGeneration = 0;
     private TextView speedLabel;
     private float speechRate = 1.0f;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -296,9 +297,13 @@ public class MainActivity extends Activity {
             try { selfTestTts.stop(); selfTestTts.shutdown(); } catch (Exception ignored) {}
             selfTestTts = null;
         }
+        final int generation = ++selfTestGeneration;
+        final boolean[] initCompleted = {false};
         show(tx("កំពុងចាប់ផ្ដើមសាកល្បងគំរូសំឡេងខ្មែរ...",
                 "Starting the Khmer sample voice test..."));
         selfTestTts = new TextToSpeech(this, result -> {
+            if (generation != selfTestGeneration) return;
+            initCompleted[0] = true;
             TextToSpeech engine = selfTestTts;
             if (engine == null) return;
             if (result != TextToSpeech.SUCCESS) {
@@ -359,6 +364,17 @@ public class MainActivity extends Activity {
                         "Could not send the sample sentence to TTS. Code: ") + speakResult);
             }
         }, getPackageName());
+        // Android TTS initialization is asynchronous. Never leave the UI on
+        // the startup message forever when the selected engine does not reply.
+        main.postDelayed(() -> {
+            if (generation == selfTestGeneration && !initCompleted[0]
+                    && selfTestTts != null) {
+                show(tx("អស់ពេលរង់ចាំ Android TTS ចាប់ផ្ដើម (១៥ វិនាទី)។ "
+                                + "សេវា TTS មិនទាន់ឆ្លើយតប។ សូមពិនិត្យ TTS Service និង Logcat។",
+                        "Timed out waiting 15 seconds for Android TTS initialization. "
+                                + "The TTS service did not respond; inspect TTS service startup and Logcat."));
+            }
+        }, 15000L);
     }
 
     /**
