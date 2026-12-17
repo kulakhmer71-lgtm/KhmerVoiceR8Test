@@ -54,6 +54,17 @@ jobs:
           readelf -h "$DEST/libtts_android.so" | grep -E 'Machine:.*AArch64'
           sha256sum "$DEST/libtts_android.so"
 
+      - name: Inspect the original KHM R8 FLINT voice without modifying it
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/khm-r8-original
+          unzip -q incoming/khm-r8.zip -d /tmp/khm-r8-original
+          mapfile -t VOICES < <(find /tmp/khm-r8-original -type f -name '*.voice')
+          test "${#VOICES[@]}" -eq 1
+          python3 tools/flint_voice_reader.py "${VOICES[0]}"
+          python3 -m unittest tools/tests/test_flint_voice_reader.py -v
+
       - name: Set up Java and Android SDK
         uses: actions/setup-java@v4
         with:
