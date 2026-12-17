@@ -1,6 +1,11 @@
 #include <openfst/extensions/far/far.h>
 #include <openfst/lib/arc.h>
 #include <openfst/lib/fst.h>
+#include <openfst/lib/vector-fst.h>
+
+namespace fst {
+REGISTER_FST(VectorFst, StdArc);
+}
 
 #include <iostream>
 #include <memory>
