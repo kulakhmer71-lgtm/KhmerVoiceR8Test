@@ -92,6 +92,22 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Compile Java and inspect the exact JNI declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon -Parm64Only=true compileDebugJavaWithJavac
+          CLASS_DIR="$(find app/build/intermediates -type d -path '*/compileDebugJavaWithJavac/classes' -print -quit)"
+          test -n "$CLASS_DIR"
+          echo "=== Compiled AbstractTtsController JNI method names and descriptors ==="
+          javap -classpath "$CLASS_DIR" -p -s com.google.speech.tts.engine.AbstractTtsController | tee /tmp/abstract-tts-controller-jni.txt
+          grep -q 'jniConstruct' /tmp/abstract-tts-controller-jni.txt
+          grep -q 'jniInit' /tmp/abstract-tts-controller-jni.txt
+          grep -q 'jniSyncSetupBuffered' /tmp/abstract-tts-controller-jni.txt
+          grep -q 'jniSyncReadBuffered' /tmp/abstract-tts-controller-jni.txt
+          grep -q 'jniSyncFinalizeBuffered' /tmp/abstract-tts-controller-jni.txt
+          echo "NOTE: Java descriptors are recorded for manual ABI comparison; static exports alone do not prove runtime registration or synthesis."
+
       - name: Run tests and build ARM64-only APK
         run: |
           set -euo pipefail
