@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
         Button testVoice = new Button(this);
         testVoice.setText(tx("សាកល្បងគំរូសំឡេងខ្មែរ", "Test Khmer sample voice"));
         testVoice.setContentDescription(tx("ចុចដើម្បីសាកល្បងសំឡេងខ្មែរ", "Tap to play a Khmer voice sample"));
-        testVoice.setOnClickListener(v -> testKhmerSampleVoice());
+        testVoice.setOnClickListener(v -> startEngineProbe());
         content.addView(testVoice);
 
         // Diagnostic: report the exact voices and km-KH availability that
