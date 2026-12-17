@@ -21,6 +21,11 @@ android {
     ndkVersion "27.2.12479018"
 
     def arm32OnlyBuild = project.hasProperty('arm32Only') && project.property('arm32Only').toString() == 'true'
+    def arm64OnlyBuild = project.hasProperty('arm64Only') && project.property('arm64Only').toString() == 'true'
+
+    if (arm32OnlyBuild && arm64OnlyBuild) {
+        throw new GradleException("Choose only one ABI: arm32Only or arm64Only")
+    }
 
     defaultConfig {
         applicationId 'com.kula.khmervoicer8'
@@ -31,11 +36,12 @@ android {
         versionCode 4
         versionName '0.4-android17-screenreader'
 
-        // The recovered Khmer Voice 6.5 synthesis engine is ARM32-only.
-        // This test APK therefore contains the legacy ARM32 engine.
+        // ABI-specific test builds keep the other architecture out of the APK.
         ndk {
             if (arm32OnlyBuild) {
                 abiFilters 'armeabi-v7a'
+            } else if (arm64OnlyBuild) {
+                abiFilters 'arm64-v8a'
             } else {
                 abiFilters 'arm64-v8a', 'armeabi-v7a'
             }
