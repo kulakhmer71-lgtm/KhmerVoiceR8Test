@@ -1,5 +1,6 @@
 #include "khm_r8_hmm_model_reader.h"
 #include <cmath>
+#include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -21,12 +22,16 @@ bool Int(const std::string& s,int* v) {
  if(*e)return false; *v=static_cast<int>(n); return true;
 }
 bool UInt32(const std::string& s,uint32_t* v) {
- const char* p=s.c_str(); while(*p==' '||*p=='\\n'||*p=='\\r'||*p=='\\t')++p;
- if(*p<'0'||*p>'9')return false;
- char* e=nullptr; unsigned long long n=strtoull(p,&e,10);
- if(e==p||n>std::numeric_limits<uint32_t>::max())return false;
- while(*e==' '||*e=='\\n'||*e=='\\r'||*e=='\\t')++e;
- if(*e)return false; *v=static_cast<uint32_t>(n); return true;
+ const char* p=s.c_str();
+ while(*p && std::isspace(static_cast<unsigned char>(*p))) ++p;
+ if(*p<'0'||*p>'9') return false;
+ char* e=nullptr;
+ unsigned long long n=strtoull(p,&e,10);
+ if(e==p||n>std::numeric_limits<uint32_t>::max()) return false;
+ while(*e && std::isspace(static_cast<unsigned char>(*e))) ++e;
+ if(*e) return false;
+ *v=static_cast<uint32_t>(n);
+ return true;
 }
 bool Real(const std::string& s,double* v) {
  const char* p=s.c_str(); while(*p==' '||*p=='\n'||*p=='\r'||*p=='\t')++p;
