@@ -32,7 +32,13 @@ target_compile_options(khmer_tts_runtime PRIVATE
     -Wall
     -Wextra
     -Werror
+    -ffunction-sections
+    -fdata-sections
 )
+
+# Keep required OpenFst static registration objects while allowing the linker
+# to discard unrelated, unreferenced code pulled in by --whole-archive.
+target_link_options(khmer_tts_runtime PRIVATE -Wl,--gc-sections)
 
 target_link_libraries(khmer_tts_runtime PRIVATE
     fstfar
