@@ -21,6 +21,10 @@ android {
     ndkVersion "27.2.12479018"
 
     def arm32OnlyBuild = project.hasProperty('arm32Only') && project.property('arm32Only').toString() == 'true'
+    def arm64OnlyBuild = project.hasProperty('arm64Only') && project.property('arm64Only').toString() == 'true'
+    if (arm32OnlyBuild && arm64OnlyBuild) {
+        throw new GradleException('Choose only one ABI-only build property.')
+    }
 
     defaultConfig {
         applicationId 'com.kula.khmervoicer8'
@@ -36,6 +40,8 @@ android {
         ndk {
             if (arm32OnlyBuild) {
                 abiFilters 'armeabi-v7a'
+            } else if (arm64OnlyBuild) {
+                abiFilters 'arm64-v8a'
             } else {
                 abiFilters 'arm64-v8a', 'armeabi-v7a'
             }
