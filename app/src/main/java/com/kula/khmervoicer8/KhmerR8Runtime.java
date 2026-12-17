@@ -127,8 +127,12 @@ final class KhmerR8Runtime {
         if (text == null || text.trim().isEmpty() || !isAvailable(context)) return null;
         try {
             byte[] pcm = nativeSynthesize(text, voiceDirectory(context).getAbsolutePath());
-            if (pcm == null || pcm.length == 0 || (pcm.length & 1) != 0) {
-                lastError = "KHM R8 backend generated no valid PCM16 output.";
+            Pcm16Validator.Result pcmCheck = Pcm16Validator.validate(pcm);
+            if (!pcmCheck.valid) {
+                lastError = "KHM R8 backend PCM rejected: " + pcmCheck.detail
+                        + " (samples=" + pcmCheck.sampleCount
+                        + ", peak=" + pcmCheck.peak
+                        + ", rms=" + pcmCheck.rms + ")";
                 return null;
             }
             lastError = "";
