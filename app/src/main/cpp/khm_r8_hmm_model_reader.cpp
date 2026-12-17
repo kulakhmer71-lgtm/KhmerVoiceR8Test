@@ -1,5 +1,6 @@
 #include "khm_r8_hmm_model_reader.h"
-
+#include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -7,108 +8,82 @@
 
 namespace khm_r8 {
 namespace {
-
-bool ReadTagInt(const std::string& bytes, const std::string& tag, int* value) {
-    const std::string open = "<" + tag + ">";
-    const std::string close = "</" + tag + ">";
-    const size_t begin = bytes.find(open);
-    if (begin == std::string::npos) return false;
-    const size_t value_begin = begin + open.size();
-    const size_t end = bytes.find(close, value_begin);
-    if (end == std::string::npos) return false;
-    size_t first = value_begin;
-    while (first < end && (bytes[first] == ' ' || bytes[first] == '\n'
-            || bytes[first] == '\r' || bytes[first] == '\t')) ++first;
-    size_t last = first;
-    while (last < end && bytes[last] >= '0' && bytes[last] <= '9') ++last;
-    if (last == first) return false;
-    try {
-        const long parsed = std::stol(bytes.substr(first, last - first));
-        if (parsed > std::numeric_limits<int>::max()) return false;
-        *value = static_cast<int>(parsed);
-        return true;
-    } catch (...) {
-        return false;
-    }
+bool Tag(const std::string& s,const std::string& n,std::string* v) {
+ const std::string a="<"+n+">",b="</"+n+">"; size_t p=s.find(a);
+ if(p==std::string::npos)return false; p+=a.size(); size_t q=s.find(b,p);
+ if(q==std::string::npos)return false; *v=s.substr(p,q-p); return true;
 }
-
-}  // namespace
-
-bool ReadFlintHmmContainer(const std::string& path, FlintHmmModel* model,
-                           std::string* error) {
-    if (model == nullptr || error == nullptr) return false;
-    *model = FlintHmmModel{};
-    error->clear();
-
-    std::ifstream input(path, std::ios::binary);
-    if (!input) {
-        *error = "Cannot open KHM R8 FLINT-HMM voice file";
-        return false;
-    }
-    const std::string bytes((std::istreambuf_iterator<char>(input)),
-                            std::istreambuf_iterator<char>());
-    constexpr char signature[] = "PHONETIC-ARTS3";
-    if (bytes.compare(0, sizeof(signature) - 1, signature) != 0) {
-        *error = "Invalid PHONETIC-ARTS3 signature";
-        return false;
-    }
-
-    const size_t dsp_end = bytes.find("</DSP>");
-    if (dsp_end == std::string::npos) {
-        *error = "Missing FLINT-HMM DSP header terminator";
-        return false;
-    }
-    const size_t header_end = dsp_end + sizeof("</DSP>") - 1;
-    const std::string header = bytes.substr(0, header_end);
-    if (header.find("<FLINT-HMM-VOICE>") == std::string::npos
-            || !ReadTagInt(header, "COMPRESSION", &model->compression)
-            || !ReadTagInt(header, "SAMPLE-RATE", &model->sample_rate_hz)
-            || !ReadTagInt(header, "FRAME-PERIOD", &model->frame_period)) {
-        *error = "Incomplete or malformed FLINT-HMM header";
-        return false;
-    }
-    if (model->sample_rate_hz != 22050 || model->frame_period <= 0) {
-        *error = "Unexpected KHM R8 sample rate or frame period";
-        return false;
-    }
-
-    const size_t models_open = bytes.find("<MODELS>", header_end);
-    if (models_open == std::string::npos) {
-        *error = "Missing MODELS section";
-        return false;
-    }
-    size_t payload_begin = models_open + sizeof("<MODELS>") - 1;
-    if (bytes.compare(payload_begin, 2, "\r\n") == 0) payload_begin += 2;
-    else if (bytes.compare(payload_begin, 1, "\n") == 0) ++payload_begin;
-
-    const size_t models_end = bytes.find("</MODELS>", payload_begin);
-    if (models_end == std::string::npos || models_end <= payload_begin) {
-        *error = "Missing or empty HMM model payload";
-        return false;
-    }
-    const size_t window_open = bytes.find("<WINDOW-COEFFS>", models_end);
-    const size_t window_close = bytes.find("</WINDOW-COEFFS>", window_open);
-    const size_t voice_close = bytes.find("</FLINT-HMM-VOICE>", window_close);
-    if (window_open == std::string::npos || window_close == std::string::npos
-            || voice_close == std::string::npos || window_open < models_end
-            || window_close < window_open || voice_close < window_close) {
-        *error = "Missing or out-of-order FLINT-HMM trailing sections";
-        return false;
-    }
-    const std::string coefficients = bytes.substr(window_open,
-            window_close - window_open);
-    if (coefficients.find("<mcp>") == std::string::npos
-            || coefficients.find("<me>") == std::string::npos
-            || coefficients.find("<lf0>") == std::string::npos) {
-        *error = "KHM R8 window coefficient blocks are incomplete";
-        return false;
-    }
-
-    model->opaque_model_payload.assign(bytes.begin() + payload_begin,
-                                       bytes.begin() + models_end);
-    model->diagnostic =
-            "FLINT-HMM envelope parsed; opaque model payload preserved without decoding";
-    return true;
+bool Int(const std::string& s,int* v) {
+ const char* p=s.c_str(); while(*p==' '||*p=='\n'||*p=='\r'||*p=='\t')++p;
+ if(*p<'0'||*p>'9')return false; char* e=nullptr; long n=strtol(p,&e,10);
+ if(e==p||n>std::numeric_limits<int>::max())return false;
+ while(*e==' '||*e=='\n'||*e=='\r'||*e=='\t')++e;
+ if(*e)return false; *v=static_cast<int>(n); return true;
 }
-
-}  // namespace khm_r8
+bool Real(const std::string& s,double* v) {
+ const char* p=s.c_str(); while(*p==' '||*p=='\n'||*p=='\r'||*p=='\t')++p;
+ char* e=nullptr; double n=strtod(p,&e); if(e==p||!std::isfinite(n))return false;
+ while(*e==' '||*e=='\n'||*e=='\r'||*e=='\t')++e;
+ if(*e)return false; *v=n; return true;
+}
+bool Coeff(const std::string& section,const std::string& name) {
+ std::string raw; if(!Tag(section,name,&raw))return false;
+ size_t p=0,rows=0;
+ while(p<raw.size()) {
+  while(p<raw.size()&&(raw[p]==' '||raw[p]=='\t'||raw[p]=='\r'||raw[p]=='\n'))++p;
+  if(p==raw.size())break;
+  char* e=nullptr; long count=strtol(raw.c_str()+p,&e,10);
+  if(e==raw.c_str()+p||count<=0||count>100000)return false;
+  p=static_cast<size_t>(e-raw.c_str()); long got=0;
+  while(p<raw.size()) {
+   while(p<raw.size()&&(raw[p]==' '||raw[p]=='\t'))++p;
+   if(p==raw.size()||raw[p]=='\n'||raw[p]=='\r')break;
+   const char* start=raw.c_str()+p; double x=strtod(start,&e);
+   if(e==start||!std::isfinite(x))return false;
+   p=static_cast<size_t>(e-raw.c_str()); ++got;
+  }
+  if(got!=count)return false;
+  while(p<raw.size()&&(raw[p]==' '||raw[p]=='\t'||raw[p]=='\r'||raw[p]=='\n'))++p;
+  ++rows;
+ }
+ return rows>0;
+}
+}
+bool ReadFlintHmmContainer(const std::string& path,FlintHmmModel* model,std::string* error) {
+ if(!model||!error)return false; *model=FlintHmmModel{}; error->clear();
+ std::ifstream in(path,std::ios::binary); if(!in){*error="Cannot open KHM R8 FLINT-HMM voice file";return false;}
+ const std::string b((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());
+ constexpr char sig[]="PHONETIC-ARTS3";
+ if(b.compare(0,sizeof(sig)-1,sig)!=0){*error="Invalid PHONETIC-ARTS3 signature";return false;}
+ size_t dsp=b.find("</DSP>"); if(dsp==std::string::npos){*error="Missing DSP header terminator";return false;}
+ size_t hend=dsp+6; if(b.compare(hend,2,"\r\n")==0)hend+=2;else if(b.compare(hend,1,"\n")==0)++hend;
+ std::string h=b.substr(0,hend),v; int checksum=0,type=0,gamma=0; double warp=0;
+ if(h.find("<FLINT-HMM-VOICE>")==std::string::npos||
+ !Tag(h,"COMPRESSION",&v)||!Int(v,&model->compression)||
+ !Tag(h,"CHECKSUM",&v)||!Int(v,&checksum)||
+ !Tag(h,"VOICE-TYPE",&v)||!Int(v,&type)||
+ !Tag(h,"SAMPLE-RATE",&v)||!Int(v,&model->sample_rate_hz)||
+ !Tag(h,"FRAME-PERIOD",&v)||!Int(v,&model->frame_period)||
+ !Tag(h,"FREQ-WARPING",&v)||!Real(v,&warp)||
+ !Tag(h,"MGC-GAMMA-STAGE",&v)||!Int(v,&gamma)) {
+  *error="Incomplete or malformed FLINT-HMM header";return false;
+ }
+ if(model->compression!=2||model->sample_rate_hz!=22050||model->frame_period!=109||
+ type<=0||checksum<0||warp<=0||gamma<0){*error="Unexpected KHM R8 header values";return false;}
+ size_t mo=b.find("<MODELS>",hend); if(mo==std::string::npos){*error="Missing MODELS section";return false;}
+ size_t pb=mo+8; if(b.compare(pb,2,"\r\n")==0)pb+=2;else if(b.compare(pb,1,"\n")==0)++pb;
+ size_t me=b.find("</MODELS>",pb); if(me==std::string::npos||me<=pb){*error="Missing or empty model payload";return false;}
+ size_t wo=b.find("<WINDOW-COEFFS>",me); if(wo==std::string::npos){*error="Missing WINDOW-COEFFS";return false;}
+ size_t wc0=wo+15,wc=b.find("</WINDOW-COEFFS>",wc0);
+ if(wc==std::string::npos){*error="Missing WINDOW-COEFFS terminator";return false;}
+ size_t vc=b.find("</FLINT-HMM-VOICE>",wc+16);
+ if(vc==std::string::npos){*error="Missing FLINT-HMM closing marker";return false;}
+ std::string coeff=b.substr(wc0,wc-wc0);
+ if(!Coeff(coeff,"mcp")||!Coeff(coeff,"me")||!Coeff(coeff,"lf0")){*error="Malformed or incomplete coefficient rows";return false;}
+ size_t tail=vc+18; for(size_t i=tail;i<b.size();++i)
+  if(b[i]!=' '&&b[i]!='\t'&&b[i]!='\r'&&b[i]!='\n'){*error="Unexpected data after FLINT-HMM container";return false;}
+ model->opaque_model_payload.assign(b.begin()+pb,b.begin()+me);
+ model->diagnostic="FLINT-HMM header and coefficient rows validated; compressed model payload preserved but not decoded";
+ return true;
+}
+}
