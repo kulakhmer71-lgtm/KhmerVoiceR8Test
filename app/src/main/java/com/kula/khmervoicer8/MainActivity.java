@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
         initHandler.post(() -> {
             final TextToSpeech created;
             try {
-                created = new TextToSpeech(getApplicationContext(), result -> {
+                created = new TextToSpeech(getApplicationContext(), result -> initHandler.post(() -> {
                     if (generation != selfTestGeneration) return;
                     if (!initCompleted.compareAndSet(false, true)) return;
                     TextToSpeech engine = selfTestTts;
@@ -392,7 +392,7 @@ public class MainActivity extends Activity {
                         show(tx("ផ្ញើប្រយោគសាកល្បងទៅម៉ាស៊ីន TTS មិនបាន។ កូដ៖ ",
                                 "Could not send the sample sentence to TTS. Code: ") + speakResult);
                     }
-                }, getPackageName());
+                }), getPackageName());
             } catch (Throwable error) {
                 if (generation == selfTestGeneration
                         && initCompleted.compareAndSet(false, true)) {
