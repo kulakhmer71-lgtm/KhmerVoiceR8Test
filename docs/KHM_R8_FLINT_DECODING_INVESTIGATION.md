@@ -55,3 +55,8 @@ not, obtain the matching Phonetic Arts runtime or a documented format/spec and
 test vectors. Do not route these bytes through HTS or another recognizer, and
 do not enable native readiness until the original model produces verified
 22,050 Hz PCM that a Khmer listener confirms.
+
+
+## CI integration
+
+The ARM64-only GitHub Actions workflow runs the bounded codec/checksum probe and its unit tests against the original archived KHM R8 voice before the APK build. The JSON report is retained in the workflow artifact for review.
