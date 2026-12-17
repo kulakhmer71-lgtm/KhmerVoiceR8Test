@@ -48,3 +48,29 @@ Sources:
 ## Decision
 
 Prioritize OpenFst FAR reader compatibility as the next tractable software component. This can advance the linguistic front end without pretending that the acoustic HMM/Vocaine backend is solved.
+
+## Correction from ARM64 CI run 49981091432 (2026-12-17)
+
+The earlier statement that the embedded FAR entries were ordinary `vector`
+FSTs is not sufficient to describe the actual archive contents encountered by
+the pinned reader. The CI run registered the stock `VectorFst` reader and
+still failed while loading the three archives. The reported embedded types
+were:
+
+- `compact_low_order_label_densifying_2124_monotone_shrunk_store`
+- `compact_low_order_label_densifying_1124_monotone_array_ilabel_lookahead`
+
+OpenFst reported these as unknown FST types with `standard` arcs. Therefore
+the earlier VectorFst registration experiment did not solve the archive
+reader problem. The archive header prefix and an individual embedded header
+must not be treated as proof that every FST entry uses the stock vector type.
+
+The next safe step is to run the existing read-only Python header inspector
+against the original ZIP in CI and retain its output alongside the native
+reader diagnostics. This records the declared type strings without guessing
+the custom FST serialization. It does not decode entries or make the grammar
+usable. A compatible implementation of both custom FST types, including
+their compaction and symbol-table semantics, is still required before the
+linguistic front end can execute.
+
+No speech backend or PCM synthesis is established by this inspection.
