@@ -6,9 +6,10 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * JNI boundary matching the owner class and instance-method ABI used by
- * the supplied Khmer Voice 6.5 ARM32/ARM64 native libraries. Protobuf encoding is kept
- * outside this class until the original message graph is ported.
+ * Recovered legacy JNI boundary for the ARM32 Khmer Voice 6.5 reference engine.
+ * The inspected 39 MB ARM64 candidate does not implement this complete JNI
+ * contract and must not be loaded through this controller. Protobuf encoding
+ * remains separate until the original message graph is fully verified.
  */
 public abstract class AbstractTtsController implements AutoCloseable {
     public static final int PIPELINE_BUFFER_INITIAL_SIZE = 32768;
