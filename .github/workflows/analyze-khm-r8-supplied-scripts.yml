@@ -10,6 +10,7 @@ on:
       - 'tools/voice-analysis/**'
       - 'app/src/main/assets/khm-r8-package-manifest.json'
       - 'app/src/main/assets/**'
+      - 'incoming/khm-r8.zip'
 
 permissions:
   contents: read
@@ -33,14 +34,27 @@ jobs:
           find /tmp/khm-analysis -name '*.py' -type f -print
           while IFS= read -r f; do
             echo "===== $f --help ====="
-            python3 "$f" --help || true
-            echo "===== source usage and CLI ====="
-            grep -nE 'argparse|ArgumentParser|add_argument|sys\.argv|Usage:|usage:' "$f" || true
+            python3 "$f" --help
           done < <(find /tmp/khm-analysis -name '*.py' -type f)
-      - name: Locate original KHM R8 input files
+      - name: Analyze only original KHM R8 archive
         run: |
           set -euo pipefail
-          echo '===== repository candidate inputs ====='
-          find . -maxdepth 8 -type f \( -iname '*khm*r8*.zip' -o -iname 'khm.zip' -o -iname '*.fst' -o -iname '*.far' -o -iname '*.voice' \) -printf '%p %s bytes\n' | sort
-          echo '===== manifest ====='
-          cat app/src/main/assets/khm-r8-package-manifest.json
+          KIT=/tmp/khm-analysis/khm_voice_analysis_kit
+          INPUT=incoming/khm-r8.zip
+          test -f "$INPUT"
+          mkdir -p reports/khm-r8/fst-far reports/khm-r8/hmm
+          echo '===== SHA256 of original KHM R8 archive ====='
+          sha256sum "$INPUT"
+          echo '===== Analyze FST/FAR from KHM R8 only ====='
+          python3 "$KIT/inspect_openfst_assets.py" "$INPUT" --voice km-kh-x-khm --out reports/khm-r8/fst-far --print-fst --extract-far
+          echo '===== Analyze HMM voice from KHM R8 only ====='
+          python3 "$KIT/extract_analyze_hmm_voice.py" "$INPUT" --voice km-kh-x-khm --out reports/khm-r8/hmm
+          echo '===== Generated report files ====='
+          find reports/khm-r8 -type f -printf '%p %s bytes\n' | sort
+      - name: Upload KHM R8 analysis reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: KHM-R8-asset-analysis-reports
+          path: reports/khm-r8/
+          if-no-files-found: warn
