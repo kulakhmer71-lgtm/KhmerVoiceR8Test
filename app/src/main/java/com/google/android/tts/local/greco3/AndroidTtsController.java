@@ -37,10 +37,11 @@ public final class AndroidTtsController extends AbstractTtsController {
         final boolean is64Bit = Process.is64Bit();
         final String library;
         if (is64Bit) {
-            // The inspected ~39 MB ARM64 candidate has an incomplete JNI
-            // match (missing AbstractTtsController_jniSyncReadBuffered) and a
-            // different ELF SONAME. Refuse to load it until a compatible
-            // KHM R8 ARM64 runtime is independently verified.
+            // The inspected ~39 MB ARM64 candidate exports the six expected
+            // AbstractTtsController JNI symbol names. Symbol presence alone
+            // does not prove JNI signatures, field contracts, initialization,
+            // or KHM R8 model compatibility. Keep it disabled until those
+            // runtime behaviors and real Khmer PCM output are verified.
             boolean hasArm64Abi = false;
             for (String abi : Build.SUPPORTED_64_BIT_ABIS) {
                 if ("arm64-v8a".equals(abi)) {
@@ -51,7 +52,7 @@ public final class AndroidTtsController extends AbstractTtsController {
             if (!hasArm64Abi) {
                 logError("tts", "64-bit process does not advertise arm64-v8a support.");
             } else {
-                logError("tts", "No verified KHM R8 ARM64 JNI runtime is available; refusing incompatible candidate.");
+                logError("tts", "ARM64 candidate JNI names are present, but runtime and KHM R8 compatibility are unverified; refusing to load.");
             }
             return false;
         } else {
