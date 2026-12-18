@@ -46,10 +46,14 @@ jobs:
             echo
             echo "=== CANDIDATE README / DOCUMENTATION ==="
             while IFS= read -r -d '' DOC; do
-              echo "--- ${DOC#"$WORK"/} ---"
-              cat "$DOC"
-              echo
-            done < <(find "$WORK" -type f \\( -iname 'README*' -o -iname '*.txt' \\) -print0 | sort -z)
+              case "$DOC" in
+                */README*|*.txt)
+                  echo "--- ${DOC#"$WORK"/} ---"
+                  cat "$DOC"
+                  echo
+                  ;;
+              esac
+            done < <(find "$WORK" -type f -print0 | sort -z)
           } | tee -a "$REPORT"
           mapfile -t LIBS < <(find "$WORK" -type f -name '*.so' | sort)
           if [ "${#LIBS[@]}" -eq 0 ]; then
