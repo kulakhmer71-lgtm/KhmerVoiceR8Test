@@ -1,32 +1,25 @@
 # ARM64 native engine candidate investigation
 
-## Source APKs inspected
+## Decision: research-only; do not package or load
 
-- `សំឡេងខ្មែរ 6,5_mod(1).apk`
-  - SHA-256: `1138d89de0b86b3260433b5cc64ba20ae5778c0fca7fa1970a76feaef3fcadbf`
-  - Contains ARM32 libraries `libtts_android.so` and `libtts_android_neon.so` under `lib/armeabi-v7a/`.
-- `MultiVoice-0.371.apk`
-  - SHA-256: `db8a7c8b0ee08c603ffe0b25d4bfd5da64fae13bef31dbd1216b50aebf7379b4`
-  - Contains `lib/arm64-v8a/libgoogle_speech_sbg_tts_jni.so`, an ELF64 AArch64 Android shared library.
+The archive `incoming/KHM-R8-ARM64-Native-Candidate.zip` contains an ARM64 ELF library (~39.7 MB) and a README. It is retained only as an isolated research input. It is not copied into `app/src/main/jniLibs`, is not part of the APK build inputs, and must not be treated as a working KHM R8 engine.
 
-## ARM64 JNI findings
+## Verified ELF findings
 
-The ARM64 library exports all six JNI methods used by the recovered `com.google.speech.tts.engine.AbstractTtsController` bridge:
+- ELF class: ELF64, machine: AArch64, Android API 26.
+- Embedded library filename: `libtts_android.so`.
+- ELF SONAME: `libgoogle_speech_sbg_tts_jni.so` (does not match the archive filename).
+- The library exports JNI functions for `com.google.speech.tts.engine.AbstractTtsController`, including `jniConstruct`, `jniDelete`, `jniInit`, `jniInitWithOverride`, `jniSyncSetupBuffered`, `jniSyncFinalizeBuffered`, and `jniSyncRun`.
+- It does **not** export `AbstractTtsController_jniSyncReadBuffered`. A read-buffer method with a similar name belongs to a different Java owner, `com.google.android.apps.speech.tts.googletts.local.greco3.AndroidComposerImpl`. That is not interchangeable with the recovered controller method.
 
-- `jniConstruct`
-- `jniDelete`
-- `jniInit`
-- `jniSyncSetupBuffered`
-- `jniSyncReadBuffered`
-- `jniSyncFinalizeBuffered`
+## Compatibility decision
 
-It also exports additional methods, including `jniInitWithOverride` and `jniSyncRun`.
+The recovered legacy `AbstractTtsController` bridge expects the complete method set, including `jniSyncReadBuffered(long,long)`. The candidate therefore does not match the bridge's JNI contract. Its SONAME mismatch is an additional packaging/loading concern. Matching architecture or some symbol names does not establish protobuf, pipeline, project-directory, model, or PCM compatibility.
 
-For the candidate overlay, the ARM64 library was copied under the expected load name:
-`app/src/main/jniLibs/arm64-v8a/libtts_android.so`.
+**Do not bundle or load this 39 MB candidate in the KHM R8 APK.** Do not rename its library, alias JNI methods, or claim it is compatible based on ELF inspection alone. Keep it in `incoming/` solely for offline analysis until its actual Java owner/controller and complete synthesis protocol are recovered and proven against KHM R8.
 
-## Important limitations
+## Safe build policy
 
-Matching JNI symbol names and ABI architecture are necessary but do not prove full compatibility. The exact protobuf request/response schema, pipeline/project configuration, model compatibility with KHM R8, and runtime synthesis behavior remain unverified.
-
-Do not mark the engine integration complete until an end-to-end Android test initializes the engine with KHM R8, synthesizes Khmer text, and produces a valid playable WAV file.
+- The APK build stages only `incoming/khm-r8.zip` as a voice-data asset.
+- The ARM32 Khmer Voice 6.5 libraries remain reference material and are not loadable inside this ARM64-only app process.
+- ARM64 native synthesis remains **not integrated** until a compatible ARM64 implementation passes an end-to-end test: initialize with KHM R8, synthesize real Khmer text, and produce valid playable PCM/WAV.
