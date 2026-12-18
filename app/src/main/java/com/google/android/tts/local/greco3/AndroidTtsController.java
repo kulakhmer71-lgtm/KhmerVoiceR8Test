@@ -37,6 +37,10 @@ public final class AndroidTtsController extends AbstractTtsController {
         final boolean is64Bit = Process.is64Bit();
         final String library;
         if (is64Bit) {
+            // The inspected ~39 MB ARM64 candidate has an incomplete JNI
+            // match (missing AbstractTtsController_jniSyncReadBuffered) and a
+            // different ELF SONAME. Refuse to load it until a compatible
+            // KHM R8 ARM64 runtime is independently verified.
             boolean hasArm64Abi = false;
             for (String abi : Build.SUPPORTED_64_BIT_ABIS) {
                 if ("arm64-v8a".equals(abi)) {
@@ -46,11 +50,10 @@ public final class AndroidTtsController extends AbstractTtsController {
             }
             if (!hasArm64Abi) {
                 logError("tts", "64-bit process does not advertise arm64-v8a support.");
-                return false;
+            } else {
+                logError("tts", "No verified KHM R8 ARM64 JNI runtime is available; refusing incompatible candidate.");
             }
-            // The ARM64 build uses the same JNI soname. Android resolves it
-            // from lib/arm64-v8a/; ARM32 devices resolve the 32-bit copy.
-            library = "tts_android";
+            return false;
         } else {
             boolean hasArm32Abi = false;
             for (String abi : Build.SUPPORTED_32_BIT_ABIS) {
