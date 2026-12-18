@@ -42,6 +42,15 @@ jobs:
           } | tee "$REPORT"
 
           unzip -q "$ARCHIVE" -d "$WORK"
+          {
+            echo
+            echo "=== CANDIDATE README / DOCUMENTATION ==="
+            while IFS= read -r -d '' DOC; do
+              echo "--- ${DOC#"$WORK"/} ---"
+              cat "$DOC"
+              echo
+            done < <(find "$WORK" -type f \\( -iname 'README*' -o -iname '*.txt' \\) -print0 | sort -z)
+          } | tee -a "$REPORT"
           mapfile -t LIBS < <(find "$WORK" -type f -name '*.so' | sort)
           if [ "${#LIBS[@]}" -eq 0 ]; then
             echo "ERROR: no shared libraries found" | tee -a "$REPORT"
@@ -78,11 +87,11 @@ jobs:
             fi
           done
           if grep -q 'SONAME.*libgoogle_speech_sbg_tts_jni.so' "$REPORT"; then
-            echo "MISMATCH: ELF SONAME differs from archive library filename libtts_android.so" | tee -a "$REPORT"
+            echo "NOTE: ELF SONAME is libgoogle_speech_sbg_tts_jni.so while archive filename is libtts_android.so; verify packaging/load name, but SONAME difference alone is not proof of incompatibility." | tee -a "$REPORT"
           fi
 
           echo
-          echo "Inspection complete. ELF ABI/symbol presence is not proof of KHM R8 synthesis compatibility." | tee -a "$REPORT"
+          echo "Inspection complete. JNI symbol names, README, and ELF metadata are evidence only; JNI signatures, native field contract, initialization, model loading, and real KHM R8 PCM synthesis still require runtime verification." | tee -a "$REPORT"
 
       - name: Upload inspection report
         uses: actions/upload-artifact@v4
