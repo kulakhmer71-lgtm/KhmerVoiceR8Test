@@ -12,15 +12,19 @@ Interpretation:
 - No synthesis or PCM output occurred.
 - This is a runtime-loading failure, not evidence that the model archive is missing.
 
-## Source-to-device discrepancy that must be resolved
+## Branch audit — confirmed source variants
 
-In the current `work/arm64-pcm-validation` source, `KhmerR8Runtime.java` loads only `khmer_tts_runtime` using `System.loadLibrary("khmer_tts_runtime")`. The CMake target builds `khmer_tts_runtime`. There is no PATTS JNI target or `System.loadLibrary("patts...")` call in this source snapshot.
+The repository contains distinct runtime implementations; they must not be mixed:
 
-Therefore the exact message "Could not load the ARM64 PATTS JNI library" is not emitted by the inspected `KhmerR8Runtime.java` source. The tested APK may have been built from a different commit, another branch, or a separate compatibility-test class. Before changing native loading code, record the APK version/commit and locate the exact class that throws this message. Do not guess a library filename.
+- `work/khm-r8-native-engine`: `KhmerR8Runtime.java` imports `AndroidTtsController` from the legacy Google TTS package. Its `app/build.gradle` explicitly sets `abiFilters 'armeabi-v7a'` and version name `0.4-arm32-screenreader`. This branch is ARM32-only and is not suitable for the user's ARM64-only Samsung device.
+- `test/arm64-only-khm-r8`: `KhmerR8Runtime.java` loads only `khmer_tts_runtime` using `System.loadLibrary("khmer_tts_runtime")`. Its CMake target is also named `khmer_tts_runtime`. No PATTS JNI library is loaded in this source.
+- `work/arm64-pcm-validation`: same clean-room JNI library name and no PATTS loader. Its CMake target builds `libkhmer_tts_runtime.so`.
+
+The exact error text `Could not load the ARM64 PATTS JNI library` is not present in the inspected ARM64 source. The tested APK therefore appears to come from a separate compatibility-test build/class or a different source revision. Do not change the clean-room JNI library name to a guessed PATTS name. Record the tested APK's source commit/version before attempting to reproduce that specific loader failure.
 
 ## Clean-room implementation boundary
 
-The R8 ZIP contains model and language resources, not a complete executable PATTS engine. Existing native code validates signatures and container metadata only. It intentionally returns false from `nativeIsReady()` and null from `nativeSynthesize()`.
+The R8 ZIP contains model and language resources, not a complete executable PATTS engine. Existing clean-room native code validates signatures and container metadata only. It intentionally returns false from `nativeIsReady()` and null from `nativeSynthesize()`.
 
 A genuine independent ARM64 engine requires verified implementations/specifications for:
 1. Khmer text normalization and tokenization resources.
@@ -42,4 +46,4 @@ The acoustic payload remains opaque. The observed public legacy FLINT JNI candid
 
 ## Immediate engineering action
 
-The first required action is to identify the exact tested APK source revision and the Java/Kotlin class that emits the PATTS-load exception. Then implement and test the ARM64 JNI boundary for the actual compatible runtime. In parallel, continue format work only where the data contract is known; do not fabricate an HMM decoder from opaque bytes.
+The ARM64 clean-room branch is the correct foundation for this device. First verify its Android build and packaged ABI independently of the legacy ARM32 branch. Continue format work only where the data contract is known; do not fabricate an HMM decoder from opaque bytes. The PATTS-load error and the actual R8 synthesis-engine implementation are separate issues.
