@@ -8,6 +8,7 @@ import java.util.List;
 import java.text.BreakIterator;
 import java.util.Locale;
 import android.util.Log;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * KHM R8 runtime bridge shared by Android's TextToSpeechService.
@@ -25,6 +26,7 @@ final class KhmerR8Runtime {
     // complete utterance sessions and use generations so stop() cannot be
     // accidentally cleared by a request that was waiting for the engine lock.
     private static final Object SYNTHESIS_LOCK = new Object();
+    private static final AtomicLong STOP_GENERATION = new AtomicLong();
 
     private KhmerR8Runtime() {}
 
@@ -277,6 +279,7 @@ final class KhmerR8Runtime {
     }
 
     static void stop() {
+        STOP_GENERATION.incrementAndGet();
         if (nativeLibraryLoaded) {
             try { nativeStop(); } catch (UnsatisfiedLinkError error) {
                 Log.w("KhmerR8Runtime", "Native stop entry point unavailable.", error);
