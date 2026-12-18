@@ -1,0 +1,86 @@
+name: Inspect KHM R8 ARM64 native candidate
+
+on:
+  push:
+    branches: ["work/khm-r8-native-engine"]
+    paths:
+      - "incoming/KHM-R8-ARM64-Native-Candidate.zip"
+      - ".github/workflows/inspect-arm64-candidate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ELF inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip binutils file
+
+      - name: Inspect candidate archive and ARM64 ELF
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="incoming/KHM-R8-ARM64-Native-Candidate.zip"
+          REPORT="arm64-candidate-inspection.txt"
+          WORK="$(mktemp -d)"
+          test -s "$ARCHIVE"
+          {
+            echo "KHM R8 ARM64 candidate inspection"
+            echo "Archive: $ARCHIVE"
+            sha256sum "$ARCHIVE"
+            echo
+            echo "=== ZIP CONTENTS ==="
+            unzip -l "$ARCHIVE"
+          } | tee "$REPORT"
+
+          unzip -q "$ARCHIVE" -d "$WORK"
+          mapfile -t LIBS < <(find "$WORK" -type f -name '*.so' | sort)
+          if [ "${#LIBS[@]}" -eq 0 ]; then
+            echo "ERROR: no shared libraries found" | tee -a "$REPORT"
+            exit 1
+          fi
+
+          for LIB in "${LIBS[@]}"; do
+            {
+              echo
+              echo "=== LIBRARY: ${LIB#"$WORK"/} ==="
+              sha256sum "$LIB"
+              file "$LIB"
+              echo "--- ELF header ---"
+              readelf -h "$LIB"
+              echo "--- Dynamic dependencies ---"
+              readelf -d "$LIB" | grep -E 'NEEDED|SONAME|RPATH|RUNPATH' || true
+              echo "--- JNI and exported symbols ---"
+              readelf -Ws "$LIB" | c++filt | grep -E 'JNI_OnLoad|Java_|jniConstruct|jniDelete|jniInit|jniSync|jniInitWithOverride|jniSyncRun' || true
+              echo "--- Undefined dynamic symbols ---"
+              readelf -Ws "$LIB" | awk '$7 == "UND" {print $8}' | sort -u | head -200
+            } | tee -a "$REPORT"
+          done
+
+          if ! grep -q 'AArch64' "$REPORT"; then
+            echo "ERROR: no AArch64 ELF confirmed" | tee -a "$REPORT"
+            exit 1
+          fi
+          for SYMBOL in jniConstruct jniDelete jniInit jniSyncSetupBuffered jniSyncReadBuffered jniSyncFinalizeBuffered; do
+            if ! grep -q "$SYMBOL" "$REPORT"; then
+              echo "WARNING: expected symbol not observed: $SYMBOL" | tee -a "$REPORT"
+            fi
+          done
+
+          echo
+          echo "Inspection complete. ELF ABI/symbol presence is not proof of KHM R8 synthesis compatibility." | tee -a "$REPORT"
+
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: KHM-R8-ARM64-candidate-inspection
+          path: arm64-candidate-inspection.txt
+          if-no-files-found: error
