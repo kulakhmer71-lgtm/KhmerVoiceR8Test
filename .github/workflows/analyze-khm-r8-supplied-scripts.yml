@@ -24,23 +24,23 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/khm-analysis
           unzip -q tools/voice-analysis/KHM-Voice-Analysis-Tools.zip -d /tmp/khm-analysis
-          find /tmp/khm-analysis -maxdepth 3 -type f -printf '%p %s bytes\\n' | sort
+          find /tmp/khm-analysis -maxdepth 3 -type f -printf '%p %s bytes\n' | sort
           echo '===== README files ====='
-          find /tmp/khm-analysis -iname 'README*' -type f -print -exec cat {} \\;
+          find /tmp/khm-analysis -iname 'README*' -type f -print -exec cat {} +
       - name: Inspect script interfaces
         run: |
           set -euo pipefail
           find /tmp/khm-analysis -name '*.py' -type f -print
-          for f in $(find /tmp/khm-analysis -name '*.py' -type f); do
+          while IFS= read -r f; do
             echo "===== $f --help ====="
             python3 "$f" --help || true
             echo "===== source usage and CLI ====="
-            grep -nE 'argparse|ArgumentParser|add_argument|sys\\.argv|Usage:|usage:' "$f" || true
-          done
+            grep -nE 'argparse|ArgumentParser|add_argument|sys\.argv|Usage:|usage:' "$f" || true
+          done < <(find /tmp/khm-analysis -name '*.py' -type f)
       - name: Locate original KHM R8 input files
         run: |
           set -euo pipefail
           echo '===== repository candidate inputs ====='
-          find . -maxdepth 6 -type f \\( -iname '*khm*r8*.zip' -o -iname 'khm.zip' -o -iname '*.fst' -o -iname '*.far' -o -iname '*.voice' \\) -printf '%p %s bytes\\n' | sort
+          find . -maxdepth 8 -type f \( -iname '*khm*r8*.zip' -o -iname 'khm.zip' -o -iname '*.fst' -o -iname '*.far' -o -iname '*.voice' \) -printf '%p %s bytes\n' | sort
           echo '===== manifest ====='
           cat app/src/main/assets/khm-r8-package-manifest.json
