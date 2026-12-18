@@ -69,11 +69,17 @@ jobs:
             echo "ERROR: no AArch64 ELF confirmed" | tee -a "$REPORT"
             exit 1
           fi
+          OWNER='Java_com_google_speech_tts_engine_AbstractTtsController_'
           for SYMBOL in jniConstruct jniDelete jniInit jniSyncSetupBuffered jniSyncReadBuffered jniSyncFinalizeBuffered; do
-            if ! grep -q "$SYMBOL" "$REPORT"; then
-              echo "WARNING: expected symbol not observed: $SYMBOL" | tee -a "$REPORT"
+            if ! grep -Fq "${OWNER}${SYMBOL}" "$REPORT"; then
+              echo "MISMATCH: expected exact owner symbol not observed: ${OWNER}${SYMBOL}" | tee -a "$REPORT"
+            else
+              echo "MATCH: ${OWNER}${SYMBOL}" | tee -a "$REPORT"
             fi
           done
+          if grep -q 'SONAME.*libgoogle_speech_sbg_tts_jni.so' "$REPORT"; then
+            echo "MISMATCH: ELF SONAME differs from archive library filename libtts_android.so" | tee -a "$REPORT"
+          fi
 
           echo
           echo "Inspection complete. ELF ABI/symbol presence is not proof of KHM R8 synthesis compatibility." | tee -a "$REPORT"
