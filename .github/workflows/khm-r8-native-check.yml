@@ -1,4 +1,5 @@
 name: KHM R8 Native Runtime Branch Build
+# Validate the independent JNI bridge without claiming decoder readiness.
 on:
   push:
     branches: [ "work/khm-r8-native-engine" ]
