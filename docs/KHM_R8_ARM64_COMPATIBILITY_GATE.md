@@ -8,8 +8,10 @@ Baseline commit: `5dcf6d466fcaef3678d1b3b37e6915ab51098202`
 
 **Do not integrate the inspected ARM64 candidate into the production APK yet.**
 The candidate's exported JNI class does not match the JNI bridge currently used
-by this application. The candidate has not been initialized with the supplied
-KHM R8 revision-8 assets and has not produced verified Khmer PCM.
+by this application. More importantly, the source APK from which it was
+extracted has a modern VoiceLM loading path that is distinct from the old
+Google Legacy HMM helper. Compatibility with the supplied KHM R8 HMM pipeline
+has not been demonstrated.
 
 ## Evidence checked
 
@@ -23,40 +25,55 @@ KHM R8 revision-8 assets and has not produced verified Khmer PCM.
    `jniConstruct`, `jniDelete`, `jniInit`,
    `jniSyncSetupBuffered`, `jniSyncReadBuffered`, and
    `jniSyncFinalizeBuffered`.
-3. The current application instead loads
+3. The prior MultiVoice 0.371 APK audit found that its DEX uses a modern
+   Google VoiceLM loader which looks for `backend_pipeline.textproto`,
+   `pipeline.pb`, and a `speaker: "khm"` declaration. The original KHM R8
+   archive is a legacy HMM package and does not contain those modern VoiceLM
+   resources.
+4. The same audit found no old LegacyKhmer IPC client classes/package strings
+   in the inspected MultiVoice 0.371 DEX. Therefore the presence of the ARM64
+   Google JNI library in that APK does not establish that MultiVoice 0.371
+   invokes the old HMM helper or supports the old KHM R8 pipeline.
+5. The old Google Legacy helper inspected separately contains only an
+   ARM32 `libtts_android.so` and uses a signature-protected IPC provider.
+   Modifying/repacking that helper breaks its original signature trust; the
+   original signing key is not available in this project.
+6. The current application instead loads
    `libkhmer_tts_runtime.so` and declares JNI methods on
    `com.kula.khmervoicer8.KhmerR8Runtime`:
    `nativeIsReady(String)`, `nativeBackendStatus()`,
    `nativeSynthesize(String, String)`, and `nativeStop()`.
-4. The current C++ implementation is a diagnostic/resource-validation layer.
+7. The current C++ implementation is a diagnostic/resource-validation layer.
    It deliberately returns `JNI_FALSE` from `nativeIsReady` and `nullptr`
    from `nativeSynthesize`. This is correct fail-closed behavior.
-5. The app Gradle configuration builds only `arm64-v8a` and uses the project's
+8. The app Gradle configuration builds only `arm64-v8a` and uses the project's
    CMake target `khmer_tts_runtime`. The candidate library is not currently
    wired into that runtime.
-6. Exported short JNI symbol names alone do not establish Java method
+9. Exported short JNI symbol names alone do not establish Java method
    descriptors, field lookups, initialization parameters, protobuf wire
    compatibility, or successful loading of the KHM R8 pipeline.
-7. The supplied Khmer Voice 6.5 runtime previously inspected is ARM32 only.
-   It cannot be loaded directly into this ARM64-only app process. Renaming or
-   repackaging an ARM32 ELF does not convert it to ARM64.
+10. The supplied Khmer Voice 6.5 runtime previously inspected is ARM32 only.
+    It cannot be loaded directly into this ARM64-only app process. Renaming or
+    repackaging an ARM32 ELF does not convert it to ARM64.
 
 ## Required gates before APK integration
 
-- **Gate A — interface:** obtain an authorized controller/API contract and
+- **Gate A — identify the runtime:** determine whether the ARM64 candidate
+  actually implements the legacy PATTS/HMM pipeline or only the newer VoiceLM
+  path. Do not infer this from JNI names or binary size.
+- **Gate B — interface:** obtain an authorized controller/API contract and
   verify exact Java native method descriptors, initialization inputs, and
   request/response message schemas. Do not guess serialized protobuf data.
-- **Gate B — model loading:** verify that the candidate is legally usable and
-  technically compatible with the exact `km-kh-x-khm` revision-8 pipeline,
-  not merely another Google TTS build or another voice revision.
-- **Gate C — runtime smoke test:** in an isolated test process, load the
+- **Gate C — model loading:** verify that the candidate is legally usable and
+  technically compatible with the exact `km-kh-x-khm` revision-8 pipeline.
+- **Gate D — runtime smoke test:** in an isolated test process, load the
   ARM64 runtime, initialize it with the original R8 pipeline and assets, and
   capture explicit initialization/read errors. A successful library load is
   not a synthesis pass.
-- **Gate D — real audio:** synthesize fixed Khmer test phrases and verify
+- **Gate E — real audio:** synthesize fixed Khmer test phrases and verify
   non-empty PCM16 mono at 22,050 Hz, plausible duration, non-silence, and
   intelligible Khmer speech with a Khmer listener on the target Android device.
-- **Gate E — app integration:** only after Gates A–D pass, connect the tested
+- **Gate F — app integration:** only after Gates A–E pass, connect the tested
   backend to `KhmerR8Runtime`, retain cancellation/error handling, and build
   the installable APK.
 
@@ -71,6 +88,8 @@ implementation from documented interfaces and formats.
 ## Current verified status
 
 - ARM64 candidate architecture and exported JNI entry-point names: inspected.
+- MultiVoice 0.371 modern VoiceLM loader vs old Legacy HMM helper: distinguished
+  by prior DEX/resource audit.
 - Direct compatibility with the app's current JNI bridge: **not established**.
 - Compatibility with original KHM R8 revision 8: **not established**.
 - Runtime initialization with R8: **not tested / not verified**.
