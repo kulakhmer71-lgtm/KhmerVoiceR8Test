@@ -75,6 +75,8 @@ jobs:
           sha256sum incoming/khm-r8.zip
           echo '===== Analyze FST/FAR from KHM R8 only ====='
           python3 "$KIT/inspect_openfst_assets.py" "$INPUT" --voice km-kh-x-khm --out reports/khm-r8/fst-far --print-fst --extract-far
+          echo '===== Android FAR/FST byte-level forensic inspection ====='
+          python3 tools/voice-analysis/inspect_android_far_forensics.py "$INPUT" --out reports/khm-r8/fst-far/forensic
           echo '===== Prepare layout expected by HMM analysis script ====='
           mkdir -p "$HMM_INPUT/assets/voices/km-kh-x-khm"
           cp -a "$INPUT/." "$HMM_INPUT/assets/voices/km-kh-x-khm/"
