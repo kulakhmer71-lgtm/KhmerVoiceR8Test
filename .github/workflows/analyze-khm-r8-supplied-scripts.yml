@@ -36,15 +36,42 @@ jobs:
             echo "===== $f --help ====="
             python3 "$f" --help
           done < <(find /tmp/khm-analysis -name '*.py' -type f)
-      - name: Analyze only original KHM R8 archive
+      - name: Prepare original KHM R8 voice folder
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/khm-r8
+          unzip -q incoming/khm-r8.zip -d /tmp/khm-r8
+          test -d /tmp/khm-r8/km-kh-x-khm_8/hmm
+          mkdir -p /tmp/khm-r8/km-kh-x-khm
+          cp -a /tmp/khm-r8/km-kh-x-khm_8/. /tmp/khm-r8/km-kh-x-khm/
+          echo '===== KHM R8 extracted assets ====='
+          find /tmp/khm-r8/km-kh-x-khm -type f -printf '%P %s bytes\n' | sort
+          echo '===== Verify manifest hashes ====='
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          manifest=json.load(open('app/src/main/assets/khm-r8-package-manifest.json',encoding='utf-8'))
+          root=pathlib.Path('/tmp/khm-r8')
+          errors=[]
+          for item in manifest['files']:
+              p=root/item['path']
+              if not p.is_file():
+                  errors.append(f"MISSING {item['path']}")
+                  continue
+              digest=hashlib.sha256(p.read_bytes()).hexdigest()
+              if digest != item['sha256']:
+                  errors.append(f"HASH_MISMATCH {item['path']}")
+          if errors:
+              print('\n'.join(errors)); sys.exit(1)
+          print(f"Verified {len(manifest['files'])}/{len(manifest['files'])} manifest files byte-for-byte.")
+          PY
+      - name: Analyze only original KHM R8 assets
         run: |
           set -euo pipefail
           KIT=/tmp/khm-analysis/khm_voice_analysis_kit
-          INPUT=incoming/khm-r8.zip
-          test -f "$INPUT"
+          INPUT=/tmp/khm-r8/km-kh-x-khm
           mkdir -p reports/khm-r8/fst-far reports/khm-r8/hmm
           echo '===== SHA256 of original KHM R8 archive ====='
-          sha256sum "$INPUT"
+          sha256sum incoming/khm-r8.zip
           echo '===== Analyze FST/FAR from KHM R8 only ====='
           python3 "$KIT/inspect_openfst_assets.py" "$INPUT" --voice km-kh-x-khm --out reports/khm-r8/fst-far --print-fst --extract-far
           echo '===== Analyze HMM voice from KHM R8 only ====='
