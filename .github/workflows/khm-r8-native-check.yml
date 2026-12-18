@@ -22,7 +22,7 @@ jobs:
           packages: "platform-tools"
       - name: Install Android platform, build tools, NDK and CMake
         run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.31.6"
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.31.6"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -37,7 +37,10 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -l "$APK" | grep -F 'lib/arm64-v8a/libkhmer_tts_runtime.so'
-          unzip -l "$APK" | grep -F 'lib/armeabi-v7a/libkhmer_tts_runtime.so'
+          if unzip -l "$APK" | grep -Fq 'lib/armeabi-v7a/libkhmer_tts_runtime.so'; then
+            echo 'Unexpected ARM32 library in ARM64-only test APK' >&2
+            exit 1
+          fi
       - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4
         with:
