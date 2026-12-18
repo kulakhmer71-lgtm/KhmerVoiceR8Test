@@ -26,12 +26,11 @@ android {
         minSdk 26
         targetSdk 36
         versionCode 4
-        versionName '0.4-arm32-screenreader'
+        versionName '0.5-arm64-native-bridge'
 
-        // This project is strictly ARM32. ARM64 development is kept on
-        // the separate test/arm64-only-khm-r8 branch.
+        // This test build targets the user's ARM64-only Samsung device.
         ndk {
-            abiFilters 'armeabi-v7a'
+            abiFilters 'arm64-v8a'
         }
 
         externalNativeBuild {
