@@ -7,9 +7,11 @@ import java.io.InputStream;
 
 /**
  * Recovered legacy JNI boundary for the ARM32 Khmer Voice 6.5 reference engine.
- * The inspected 39 MB ARM64 candidate does not implement this complete JNI
- * contract and must not be loaded through this controller. Protobuf encoding
- * remains separate until the original message graph is fully verified.
+ * The inspected 39 MB ARM64 candidate exports the same six JNI symbol names,
+ * but its Java-side signatures, native field lookups, initialization contract,
+ * and KHM R8 model compatibility have not been verified. Do not load it until
+ * a runtime probe proves this complete contract. Protobuf encoding remains
+ * separate until the original message graph is fully verified.
  */
 public abstract class AbstractTtsController implements AutoCloseable {
     public static final int PIPELINE_BUFFER_INITIAL_SIZE = 32768;
