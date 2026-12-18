@@ -1,16 +1,13 @@
 package com.kula.khmervoicer8;
 
 import android.content.Context;
-import com.google.android.tts.local.greco3.AndroidTtsController;
 import java.io.File;
 import java.io.IOException;
-import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.text.BreakIterator;
 import java.util.Locale;
 import android.util.Log;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * KHM R8 runtime bridge shared by Android's TextToSpeechService.
@@ -21,14 +18,13 @@ final class KhmerR8Runtime {
     static final String VOICE_FOLDER = "km-kh-x-khm_8";
     private static final int SAMPLE_RATE = 22050;
 
-    private static volatile AndroidTtsController controller;
+    private static volatile boolean nativeLibraryLoaded;
     private static volatile String lastError = "KHM R8 runtime has not been initialized.";
     private static volatile boolean ready;
     // The legacy JNI controller is not assumed to be thread-safe. Serialize
     // complete utterance sessions and use generations so stop() cannot be
     // accidentally cleared by a request that was waiting for the engine lock.
     private static final Object SYNTHESIS_LOCK = new Object();
-    private static final AtomicLong STOP_GENERATION = new AtomicLong();
 
     private KhmerR8Runtime() {}
 
@@ -88,40 +84,50 @@ final class KhmerR8Runtime {
     }
 
     static boolean isAvailable(Context context) {
-        if (ready && controller != null && controller.isInitialized()) return true;
+        if (ready && nativeLibraryLoaded) return true;
         File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
-        if (validateModel(voice) != null) return false;
-        return initialize(context, voice);
+        if (validateModel(voice) != null) {
+            lastError = "KHM R8 model validation failed before native initialization.";
+            return false;
+        }
+        return initialize(voice);
     }
 
-    private static synchronized boolean initialize(Context context, File voice) {
-        if (ready && controller != null && controller.isInitialized()) return true;
+    /** Load only this project's ARM64 JNI runtime; never load the legacy PATTS library. */
+    private static synchronized boolean initialize(File voice) {
+        if (ready && nativeLibraryLoaded) return true;
         try {
-            File hmm = new File(voice, "hmm");
-            File pipeline = new File(hmm, "pipeline");
-            if (!pipeline.isFile() || pipeline.length() == 0) {
-                throw new IOException("KHM R8 hmm/pipeline is missing");
+            if (!nativeLibraryLoaded) {
+                System.loadLibrary("khmer_tts_runtime");
+                nativeLibraryLoaded = true;
             }
-            AndroidTtsController candidate = controller;
-            if (candidate == null) {
-                candidate = new AndroidTtsController(context.getApplicationContext());
-                controller = candidate;
-            }
-            if (!candidate.isInitialized()
-                    && !candidate.init(pipeline.getAbsolutePath(), hmm.getAbsolutePath())) {
-                throw new IOException("Khmer Voice 6.5 native engine rejected the KHM R8 pipeline");
-            }
-            ready = candidate.isInitialized();
-            if (!ready) throw new IOException("Native controller did not enter initialized state");
-            lastError = "";
-            return true;
+            String root = voice.getAbsolutePath();
+            ready = nativeIsReady(root);
+            String backend = nativeBackendStatus();
+            lastError = ready ? "" : (backend == null || backend.isEmpty()
+                    ? "KHM R8 native runtime is loaded, but its synthesis decoder is not ready."
+                    : backend);
+            return ready;
+        } catch (UnsatisfiedLinkError error) {
+            nativeLibraryLoaded = false;
+            ready = false;
+            lastError = "KHM R8 JNI load failed: " + error.getClass().getSimpleName()
+                    + (error.getMessage() == null ? "" : " - " + error.getMessage());
+            Log.e("KhmerR8Runtime", lastError, error);
+            return false;
         } catch (Throwable error) {
             ready = false;
-            lastError = "KHM R8 initialization failed: " + error.getClass().getSimpleName()
+            lastError = "KHM R8 native initialization failed: " + error.getClass().getSimpleName()
                     + (error.getMessage() == null ? "" : " - " + error.getMessage());
+            Log.e("KhmerR8Runtime", lastError, error);
             return false;
         }
     }
+
+    private static native boolean nativeIsReady(String voiceDirectory);
+    private static native String nativeBackendStatus();
+    private static native byte[] nativeSynthesize(String text, String voiceDirectory);
+    private static native void nativeStop();
 
     interface PcmConsumer {
         /** Return false when Android has stopped the current utterance or rejected audio. */
@@ -156,50 +162,17 @@ final class KhmerR8Runtime {
     private static boolean synthesizeStreamingLocked(String text, Context context, float speechRateFactor,
                                        float pitchFactor, PcmConsumer consumer, long generation) {
         if (text == null || text.trim().isEmpty() || consumer == null) return false;
+        if (isStopped(generation)) return false;
         if (!isAvailable(context)) return false;
-        AndroidTtsController active = controller;
-        File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
-                VOICE_FOLDER), "hmm");
+        File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
         try {
-            List<String> pieces = splitForNativeSynthesis(text);
-            // Buffer the complete utterance before playback. The legacy JNI
-            // controller may need noticeable time to open each new sentence
-            // session; forwarding sentence audio immediately made that setup
-            // time audible as long gaps between otherwise adjacent sentences.
-            ByteArrayOutputStream utterance = new ByteArrayOutputStream();
-            boolean producedAudio = false;
-            for (int i = 0; i < pieces.size(); i++) {
-                if (isStopped(generation)) return false;
-                final int pieceNumber = i + 1;
-                boolean completed = LegacyTtsSynthesizer.synthesizeStreaming(
-                        active, hmm, pieces.get(i), null, speechRateFactor, pitchFactor, 1.0f,
-                        () -> isStopped(generation), pcm -> {
-                            if (isStopped(generation)) return false;
-                            if (utterance.size() + pcm.length > 16 * 1024 * 1024) {
-                                throw new IllegalStateException(
-                                        "Combined utterance exceeded 16 MiB safety limit");
-                            }
-                            utterance.write(pcm, 0, pcm.length);
-                            return true;
-                        });
-                if (!completed) {
-                    if (isStopped(generation)) return false;
-                    throw new IOException("Native sentence session did not complete: "
-                            + pieceNumber + "/" + pieces.size());
-                }
-                producedAudio = true;
-                if (i + 1 < pieces.size()) {
-                    int pauseBytes = SAMPLE_RATE * pauseAfterSentenceMs(pieces.get(i)) / 1000 * 2;
-                    if (utterance.size() + pauseBytes > 16 * 1024 * 1024) {
-                        throw new IOException("Combined utterance exceeded 16 MiB pause safety limit");
-                    }
-                    for (int p = 0; p < pauseBytes; p++) utterance.write(0);
-                }
+            byte[] audio = nativeSynthesize(text, voice.getAbsolutePath());
+            if (audio == null || audio.length == 0 || (audio.length & 1) != 0) {
+                String backend = nativeBackendStatus();
+                throw new IOException(backend == null || backend.isEmpty()
+                        ? "Native KHM R8 runtime returned no valid PCM."
+                        : backend);
             }
-            if (!producedAudio || utterance.size() == 0) {
-                throw new IOException("Native engine completed all sentence sessions without PCM audio");
-            }
-            byte[] audio = utterance.toByteArray();
             final int outputChunk = 4096;
             for (int offset = 0; offset < audio.length; offset += outputChunk) {
                 if (isStopped(generation)) return false;
@@ -211,37 +184,32 @@ final class KhmerR8Runtime {
             lastError = "";
             return true;
         } catch (IOException | RuntimeException error) {
-            lastError = "KHM R8 streaming synthesis failed: " + error.getClass().getSimpleName()
+            lastError = "KHM R8 native synthesis failed: " + error.getClass().getSimpleName()
                     + (error.getMessage() == null ? "" : " - " + error.getMessage());
+            Log.e("KhmerR8Runtime", lastError, error);
+            return false;
+        } catch (UnsatisfiedLinkError error) {
+            ready = false;
+            lastError = "KHM R8 native synthesis JNI failed: " + error.getMessage();
             Log.e("KhmerR8Runtime", lastError, error);
             return false;
         }
     }
 
     static byte[] synthesize(String text, Context context) {
-        if (text == null || text.trim().isEmpty()) return null;
-        if (!isAvailable(context)) return null;
-        AndroidTtsController active = controller;
+        if (text == null || text.trim().isEmpty() || !isAvailable(context)) return null;
+        File voice = new File(new File(context.getFilesDir(), "voice"), VOICE_FOLDER);
         try {
-            File hmm = new File(new File(new File(context.getFilesDir(), "voice"),
-                    VOICE_FOLDER), "hmm");
-            List<String> pieces = splitForNativeSynthesis(text);
-            ByteArrayOutputStream joined = new ByteArrayOutputStream();
-            for (int i = 0; i < pieces.size(); i++) {
-                byte[] part = LegacyTtsSynthesizer.synthesize(active, hmm,
-                        pieces.get(i), null);
-                if (part == null || part.length == 0 || (part.length & 1) != 0) {
-                    throw new IOException("Native synthesis returned invalid PCM for text part "
-                            + (i + 1) + "/" + pieces.size());
-                }
-                if (joined.size() + part.length > 16 * 1024 * 1024) {
-                    throw new IOException("Combined PCM exceeded 16 MiB safety limit");
-                }
-                joined.write(part, 0, part.length);
+            byte[] pcm = nativeSynthesize(text, voice.getAbsolutePath());
+            if (pcm == null || pcm.length == 0 || (pcm.length & 1) != 0) {
+                lastError = nativeBackendStatus();
+                return null;
             }
-            return joined.toByteArray();
-        } catch (IOException | RuntimeException error) {
-            lastError = "KHM R8 synthesis failed: " + error.getClass().getSimpleName()
+            lastError = "";
+            return pcm;
+        } catch (Throwable error) {
+            ready = false;
+            lastError = "KHM R8 native synthesis failed: " + error.getClass().getSimpleName()
                     + (error.getMessage() == null ? "" : " - " + error.getMessage());
             Log.e("KhmerR8Runtime", lastError, error);
             return null;
@@ -309,20 +277,17 @@ final class KhmerR8Runtime {
     }
 
     static void stop() {
-        // Invalidate only the active generation. A later request captures the
-        // new generation; an older request cannot clear its own cancellation.
-        STOP_GENERATION.incrementAndGet();
+        if (nativeLibraryLoaded) {
+            try { nativeStop(); } catch (UnsatisfiedLinkError error) {
+                Log.w("KhmerR8Runtime", "Native stop entry point unavailable.", error);
+            }
+        }
     }
 
     static void close() {
-        STOP_GENERATION.incrementAndGet();
+        stop();
         synchronized (SYNTHESIS_LOCK) {
-            AndroidTtsController active = controller;
-            controller = null;
             ready = false;
-            if (active != null) {
-                try { active.close(); } catch (Throwable ignored) {}
-            }
         }
     }
 
