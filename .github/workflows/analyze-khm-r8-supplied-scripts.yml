@@ -2,6 +2,14 @@ name: Analyze KHM R8 with supplied voice scripts
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - work/khm-r8-native-engine
+    paths:
+      - '.github/workflows/analyze-khm-r8-supplied-scripts.yml'
+      - 'tools/voice-analysis/**'
+      - 'app/src/main/assets/khm-r8-package-manifest.json'
+      - 'app/src/main/assets/**'
 
 permissions:
   contents: read
@@ -16,9 +24,9 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/khm-analysis
           unzip -q tools/voice-analysis/KHM-Voice-Analysis-Tools.zip -d /tmp/khm-analysis
-          find /tmp/khm-analysis -maxdepth 3 -type f -printf '%p %s bytes\n' | sort
+          find /tmp/khm-analysis -maxdepth 3 -type f -printf '%p %s bytes\\n' | sort
           echo '===== README files ====='
-          find /tmp/khm-analysis -iname 'README*' -type f -print -exec cat {} \;
+          find /tmp/khm-analysis -iname 'README*' -type f -print -exec cat {} \\;
       - name: Inspect script interfaces
         run: |
           set -euo pipefail
@@ -27,12 +35,12 @@ jobs:
             echo "===== $f --help ====="
             python3 "$f" --help || true
             echo "===== source usage and CLI ====="
-            grep -nE 'argparse|ArgumentParser|add_argument|sys\.argv|Usage:|usage:' "$f" || true
+            grep -nE 'argparse|ArgumentParser|add_argument|sys\\.argv|Usage:|usage:' "$f" || true
           done
       - name: Locate original KHM R8 input files
         run: |
           set -euo pipefail
           echo '===== repository candidate inputs ====='
-          find . -maxdepth 4 -type f \( -iname '*khm*r8*.zip' -o -iname 'khm.zip' -o -iname '*.fst' -o -iname '*.far' -o -iname '*.voice' \) -printf '%p %s bytes\n' | sort
+          find . -maxdepth 6 -type f \\( -iname '*khm*r8*.zip' -o -iname 'khm.zip' -o -iname '*.fst' -o -iname '*.far' -o -iname '*.voice' \\) -printf '%p %s bytes\\n' | sort
           echo '===== manifest ====='
           cat app/src/main/assets/khm-r8-package-manifest.json
